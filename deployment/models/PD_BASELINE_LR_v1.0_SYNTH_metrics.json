@@ -1,0 +1,49 @@
+{
+  "model_version": "PD_BASELINE_LR_v1.0_SYNTH",
+  "trained_at_utc": "2026-12-19T04:40:58.537814+00:00",
+  "is_synthetic_data": true,
+  "disclaimer": "Trained on 100% synthetic data for architectural demonstration only; requires formal Model Risk validation before production use.",
+  "train_rows": 362,
+  "test_rows": 91,
+  "positive_rate_test": 0.0989,
+  "baseline_logistic_regression": {
+    "roc_auc": 1.0,
+    "pr_auc": 1.0,
+    "brier_score": 0.003,
+    "ks_statistic": 1.0
+  },
+  "challenger_gbdt": {
+    "roc_auc": 1.0,
+    "pr_auc": 1.0,
+    "brier_score": 0.0,
+    "ks_statistic": 1.0
+  },
+  "features": {
+    "numeric": [
+      "dpd_at_score_date",
+      "overdue_at_score_date",
+      "principal_at_score_date",
+      "months_on_book",
+      "sanctioned_amount",
+      "interest_rate_pa",
+      "tenor_months",
+      "emi_amount",
+      "is_restructured",
+      "principal_utilization_ratio",
+      "overdue_to_emi_ratio",
+      "bounce_count_90d",
+      "partial_count_90d",
+      "payment_ratio_3m",
+      "outreach_count_prior",
+      "broken_ptp_prior"
+    ],
+    "categorical": [
+      "product_family",
+      "acquisition_channel",
+      "region",
+      "employment_type",
+      "income_band",
+      "bureau_score_band"
+    ]
+  }
+}
