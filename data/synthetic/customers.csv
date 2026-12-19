@@ -1,0 +1,1001 @@
+customer_token,age_band,employment_type,income_band,city_tier,bureau_score_band,is_synthetic
+CUST_000001,36-45,Salaried,25K-50K,Tier-1,750+,True
+CUST_000002,36-45,Small Merchant,<25K,Tier-1,<650,True
+CUST_000003,26-35,Salaried,<25K,Tier-1,700-749,True
+CUST_000004,26-35,Salaried,25K-50K,Tier-3,<650,True
+CUST_000005,36-45,Self-Employed,25K-50K,Tier-1,NTC,True
+CUST_000006,26-35,Salaried,<25K,Tier-3,700-749,True
+CUST_000007,36-45,Self-Employed,25K-50K,Tier-3,700-749,True
+CUST_000008,26-35,Small Merchant,25K-50K,Tier-3,700-749,True
+CUST_000009,36-45,Salaried,25K-50K,Tier-1,<650,True
+CUST_000010,26-35,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000011,26-35,Salaried,25K-50K,Tier-3,700-749,True
+CUST_000012,36-45,Salaried,50K-1L,Tier-1,700-749,True
+CUST_000013,56+,Self-Employed,25K-50K,Tier-2,750+,True
+CUST_000014,36-45,Salaried,<25K,Tier-1,650-699,True
+CUST_000015,26-35,Small Merchant,50K-1L,Tier-1,700-749,True
+CUST_000016,26-35,Small Merchant,25K-50K,Tier-1,650-699,True
+CUST_000017,26-35,Salaried,25K-50K,Tier-3,700-749,True
+CUST_000018,26-35,Small Merchant,25K-50K,Tier-1,<650,True
+CUST_000019,21-25,Self-Employed,50K-1L,Tier-1,<650,True
+CUST_000020,26-35,Small Merchant,25K-50K,Tier-3,750+,True
+CUST_000021,21-25,Self-Employed,50K-1L,Tier-2,650-699,True
+CUST_000022,36-45,Salaried,25K-50K,Tier-2,NTC,True
+CUST_000023,46-55,Salaried,25K-50K,Tier-1,750+,True
+CUST_000024,46-55,Salaried,25K-50K,Tier-2,650-699,True
+CUST_000025,36-45,Self-Employed,50K-1L,Tier-2,<650,True
+CUST_000026,26-35,Salaried,>1L,Tier-3,750+,True
+CUST_000027,26-35,Salaried,50K-1L,Tier-3,<650,True
+CUST_000028,26-35,Salaried,50K-1L,Tier-2,650-699,True
+CUST_000029,26-35,Self-Employed,25K-50K,Tier-3,700-749,True
+CUST_000030,26-35,Self-Employed,50K-1L,Tier-1,650-699,True
+CUST_000031,56+,Self-Employed,25K-50K,Tier-2,650-699,True
+CUST_000032,26-35,Salaried,25K-50K,Tier-1,650-699,True
+CUST_000033,21-25,Self-Employed,25K-50K,Tier-3,750+,True
+CUST_000034,21-25,Salaried,50K-1L,Tier-1,650-699,True
+CUST_000035,46-55,Self-Employed,25K-50K,Tier-2,750+,True
+CUST_000036,26-35,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000037,36-45,Self-Employed,>1L,Tier-1,700-749,True
+CUST_000038,26-35,Small Merchant,25K-50K,Tier-1,700-749,True
+CUST_000039,26-35,Salaried,25K-50K,Tier-3,700-749,True
+CUST_000040,46-55,Self-Employed,<25K,Tier-3,750+,True
+CUST_000041,56+,Small Merchant,50K-1L,Tier-1,700-749,True
+CUST_000042,26-35,Salaried,<25K,Tier-1,NTC,True
+CUST_000043,26-35,Self-Employed,25K-50K,Tier-1,NTC,True
+CUST_000044,56+,Self-Employed,50K-1L,Tier-1,650-699,True
+CUST_000045,56+,Self-Employed,25K-50K,Tier-2,<650,True
+CUST_000046,36-45,Salaried,50K-1L,Tier-1,NTC,True
+CUST_000047,21-25,Salaried,25K-50K,Tier-2,650-699,True
+CUST_000048,21-25,Small Merchant,25K-50K,Tier-2,700-749,True
+CUST_000049,26-35,Self-Employed,25K-50K,Tier-3,650-699,True
+CUST_000050,36-45,Salaried,25K-50K,Tier-2,650-699,True
+CUST_000051,26-35,Self-Employed,<25K,Tier-2,NTC,True
+CUST_000052,56+,Salaried,<25K,Tier-1,NTC,True
+CUST_000053,46-55,Small Merchant,25K-50K,Tier-1,750+,True
+CUST_000054,36-45,Self-Employed,>1L,Tier-2,<650,True
+CUST_000055,36-45,Salaried,50K-1L,Tier-3,650-699,True
+CUST_000056,21-25,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000057,36-45,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000058,46-55,Small Merchant,<25K,Tier-1,650-699,True
+CUST_000059,21-25,Self-Employed,25K-50K,Tier-1,750+,True
+CUST_000060,26-35,Salaried,<25K,Tier-1,750+,True
+CUST_000061,46-55,Self-Employed,50K-1L,Tier-2,650-699,True
+CUST_000062,21-25,Salaried,50K-1L,Tier-2,750+,True
+CUST_000063,46-55,Salaried,25K-50K,Tier-1,750+,True
+CUST_000064,46-55,Salaried,25K-50K,Tier-1,NTC,True
+CUST_000065,46-55,Small Merchant,50K-1L,Tier-3,<650,True
+CUST_000066,36-45,Salaried,>1L,Tier-3,750+,True
+CUST_000067,36-45,Salaried,50K-1L,Tier-1,750+,True
+CUST_000068,46-55,Salaried,50K-1L,Tier-2,650-699,True
+CUST_000069,36-45,Salaried,<25K,Tier-1,650-699,True
+CUST_000070,46-55,Small Merchant,25K-50K,Tier-2,700-749,True
+CUST_000071,56+,Self-Employed,>1L,Tier-1,NTC,True
+CUST_000072,26-35,Small Merchant,25K-50K,Tier-1,700-749,True
+CUST_000073,36-45,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000074,36-45,Salaried,50K-1L,Tier-1,NTC,True
+CUST_000075,26-35,Self-Employed,50K-1L,Tier-2,700-749,True
+CUST_000076,21-25,Self-Employed,25K-50K,Tier-1,750+,True
+CUST_000077,36-45,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000078,26-35,Salaried,25K-50K,Tier-3,700-749,True
+CUST_000079,46-55,Self-Employed,25K-50K,Tier-2,<650,True
+CUST_000080,26-35,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000081,26-35,Salaried,25K-50K,Tier-3,750+,True
+CUST_000082,26-35,Salaried,25K-50K,Tier-2,650-699,True
+CUST_000083,36-45,Self-Employed,50K-1L,Tier-1,650-699,True
+CUST_000084,21-25,Salaried,25K-50K,Tier-3,<650,True
+CUST_000085,26-35,Self-Employed,<25K,Tier-2,700-749,True
+CUST_000086,26-35,Self-Employed,<25K,Tier-2,750+,True
+CUST_000087,21-25,Salaried,<25K,Tier-3,700-749,True
+CUST_000088,21-25,Salaried,50K-1L,Tier-2,750+,True
+CUST_000089,36-45,Small Merchant,25K-50K,Tier-3,750+,True
+CUST_000090,36-45,Self-Employed,25K-50K,Tier-3,700-749,True
+CUST_000091,46-55,Self-Employed,25K-50K,Tier-1,650-699,True
+CUST_000092,36-45,Self-Employed,25K-50K,Tier-2,650-699,True
+CUST_000093,21-25,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000094,21-25,Salaried,50K-1L,Tier-2,<650,True
+CUST_000095,26-35,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000096,46-55,Self-Employed,50K-1L,Tier-3,750+,True
+CUST_000097,26-35,Salaried,25K-50K,Tier-2,750+,True
+CUST_000098,56+,Salaried,50K-1L,Tier-2,700-749,True
+CUST_000099,26-35,Salaried,25K-50K,Tier-1,650-699,True
+CUST_000100,36-45,Salaried,<25K,Tier-2,650-699,True
+CUST_000101,36-45,Salaried,25K-50K,Tier-2,<650,True
+CUST_000102,36-45,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000103,26-35,Salaried,50K-1L,Tier-1,750+,True
+CUST_000104,46-55,Salaried,<25K,Tier-1,700-749,True
+CUST_000105,56+,Salaried,50K-1L,Tier-2,700-749,True
+CUST_000106,36-45,Small Merchant,<25K,Tier-1,650-699,True
+CUST_000107,21-25,Self-Employed,25K-50K,Tier-1,750+,True
+CUST_000108,36-45,Salaried,25K-50K,Tier-2,<650,True
+CUST_000109,36-45,Small Merchant,<25K,Tier-1,650-699,True
+CUST_000110,36-45,Small Merchant,25K-50K,Tier-2,<650,True
+CUST_000111,36-45,Self-Employed,<25K,Tier-2,750+,True
+CUST_000112,36-45,Salaried,>1L,Tier-2,700-749,True
+CUST_000113,26-35,Salaried,25K-50K,Tier-1,750+,True
+CUST_000114,36-45,Salaried,>1L,Tier-2,750+,True
+CUST_000115,36-45,Salaried,50K-1L,Tier-3,650-699,True
+CUST_000116,36-45,Self-Employed,25K-50K,Tier-1,750+,True
+CUST_000117,26-35,Small Merchant,50K-1L,Tier-1,750+,True
+CUST_000118,26-35,Salaried,25K-50K,Tier-1,<650,True
+CUST_000119,46-55,Salaried,<25K,Tier-2,700-749,True
+CUST_000120,46-55,Self-Employed,25K-50K,Tier-1,NTC,True
+CUST_000121,21-25,Self-Employed,25K-50K,Tier-2,750+,True
+CUST_000122,36-45,Salaried,50K-1L,Tier-1,650-699,True
+CUST_000123,36-45,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000124,26-35,Self-Employed,25K-50K,Tier-2,650-699,True
+CUST_000125,26-35,Salaried,<25K,Tier-1,700-749,True
+CUST_000126,36-45,Salaried,<25K,Tier-2,750+,True
+CUST_000127,56+,Self-Employed,25K-50K,Tier-1,650-699,True
+CUST_000128,26-35,Salaried,<25K,Tier-2,650-699,True
+CUST_000129,56+,Self-Employed,50K-1L,Tier-1,750+,True
+CUST_000130,26-35,Small Merchant,25K-50K,Tier-2,700-749,True
+CUST_000131,26-35,Salaried,>1L,Tier-2,750+,True
+CUST_000132,26-35,Salaried,25K-50K,Tier-1,650-699,True
+CUST_000133,26-35,Salaried,>1L,Tier-1,750+,True
+CUST_000134,36-45,Self-Employed,25K-50K,Tier-2,700-749,True
+CUST_000135,26-35,Small Merchant,>1L,Tier-1,700-749,True
+CUST_000136,36-45,Self-Employed,>1L,Tier-1,650-699,True
+CUST_000137,36-45,Salaried,<25K,Tier-1,<650,True
+CUST_000138,26-35,Self-Employed,25K-50K,Tier-1,750+,True
+CUST_000139,36-45,Salaried,50K-1L,Tier-3,750+,True
+CUST_000140,36-45,Self-Employed,>1L,Tier-1,700-749,True
+CUST_000141,36-45,Small Merchant,50K-1L,Tier-1,650-699,True
+CUST_000142,26-35,Self-Employed,25K-50K,Tier-1,650-699,True
+CUST_000143,36-45,Self-Employed,>1L,Tier-2,700-749,True
+CUST_000144,21-25,Salaried,25K-50K,Tier-1,650-699,True
+CUST_000145,21-25,Small Merchant,50K-1L,Tier-2,NTC,True
+CUST_000146,56+,Self-Employed,25K-50K,Tier-1,750+,True
+CUST_000147,26-35,Self-Employed,>1L,Tier-1,700-749,True
+CUST_000148,36-45,Salaried,<25K,Tier-1,650-699,True
+CUST_000149,36-45,Small Merchant,25K-50K,Tier-2,650-699,True
+CUST_000150,46-55,Self-Employed,25K-50K,Tier-2,650-699,True
+CUST_000151,26-35,Small Merchant,25K-50K,Tier-2,NTC,True
+CUST_000152,36-45,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000153,36-45,Self-Employed,50K-1L,Tier-1,700-749,True
+CUST_000154,46-55,Salaried,50K-1L,Tier-1,NTC,True
+CUST_000155,36-45,Salaried,<25K,Tier-2,700-749,True
+CUST_000156,21-25,Small Merchant,>1L,Tier-2,<650,True
+CUST_000157,46-55,Salaried,50K-1L,Tier-2,650-699,True
+CUST_000158,46-55,Small Merchant,25K-50K,Tier-2,700-749,True
+CUST_000159,46-55,Salaried,50K-1L,Tier-3,650-699,True
+CUST_000160,36-45,Salaried,>1L,Tier-2,750+,True
+CUST_000161,26-35,Salaried,25K-50K,Tier-3,700-749,True
+CUST_000162,21-25,Self-Employed,25K-50K,Tier-2,700-749,True
+CUST_000163,26-35,Salaried,<25K,Tier-2,700-749,True
+CUST_000164,26-35,Self-Employed,<25K,Tier-2,750+,True
+CUST_000165,36-45,Salaried,50K-1L,Tier-3,NTC,True
+CUST_000166,26-35,Salaried,25K-50K,Tier-2,750+,True
+CUST_000167,46-55,Salaried,25K-50K,Tier-2,750+,True
+CUST_000168,26-35,Self-Employed,<25K,Tier-2,NTC,True
+CUST_000169,26-35,Self-Employed,25K-50K,Tier-3,750+,True
+CUST_000170,46-55,Salaried,25K-50K,Tier-2,750+,True
+CUST_000171,46-55,Salaried,<25K,Tier-2,NTC,True
+CUST_000172,56+,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000173,46-55,Salaried,50K-1L,Tier-3,<650,True
+CUST_000174,36-45,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000175,26-35,Self-Employed,<25K,Tier-1,750+,True
+CUST_000176,36-45,Salaried,>1L,Tier-1,700-749,True
+CUST_000177,26-35,Salaried,<25K,Tier-3,750+,True
+CUST_000178,36-45,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000179,36-45,Salaried,25K-50K,Tier-3,650-699,True
+CUST_000180,26-35,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000181,56+,Salaried,>1L,Tier-2,650-699,True
+CUST_000182,26-35,Self-Employed,50K-1L,Tier-1,700-749,True
+CUST_000183,26-35,Small Merchant,25K-50K,Tier-2,700-749,True
+CUST_000184,26-35,Self-Employed,25K-50K,Tier-2,750+,True
+CUST_000185,36-45,Small Merchant,25K-50K,Tier-3,700-749,True
+CUST_000186,26-35,Salaried,25K-50K,Tier-2,<650,True
+CUST_000187,26-35,Self-Employed,<25K,Tier-1,700-749,True
+CUST_000188,56+,Self-Employed,>1L,Tier-3,650-699,True
+CUST_000189,36-45,Salaried,50K-1L,Tier-2,650-699,True
+CUST_000190,21-25,Small Merchant,<25K,Tier-3,750+,True
+CUST_000191,36-45,Small Merchant,>1L,Tier-3,700-749,True
+CUST_000192,36-45,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000193,36-45,Self-Employed,50K-1L,Tier-3,<650,True
+CUST_000194,26-35,Salaried,50K-1L,Tier-2,750+,True
+CUST_000195,26-35,Salaried,50K-1L,Tier-3,650-699,True
+CUST_000196,26-35,Salaried,>1L,Tier-1,700-749,True
+CUST_000197,21-25,Small Merchant,<25K,Tier-2,700-749,True
+CUST_000198,36-45,Small Merchant,25K-50K,Tier-2,650-699,True
+CUST_000199,26-35,Salaried,25K-50K,Tier-1,NTC,True
+CUST_000200,21-25,Salaried,25K-50K,Tier-3,750+,True
+CUST_000201,21-25,Self-Employed,25K-50K,Tier-3,700-749,True
+CUST_000202,26-35,Salaried,<25K,Tier-3,700-749,True
+CUST_000203,36-45,Self-Employed,25K-50K,Tier-1,750+,True
+CUST_000204,26-35,Salaried,25K-50K,Tier-1,750+,True
+CUST_000205,26-35,Salaried,50K-1L,Tier-1,650-699,True
+CUST_000206,46-55,Salaried,50K-1L,Tier-1,650-699,True
+CUST_000207,26-35,Salaried,50K-1L,Tier-1,<650,True
+CUST_000208,36-45,Salaried,25K-50K,Tier-1,<650,True
+CUST_000209,36-45,Self-Employed,50K-1L,Tier-2,750+,True
+CUST_000210,26-35,Salaried,25K-50K,Tier-3,<650,True
+CUST_000211,36-45,Small Merchant,25K-50K,Tier-2,NTC,True
+CUST_000212,21-25,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000213,46-55,Salaried,<25K,Tier-2,<650,True
+CUST_000214,26-35,Self-Employed,25K-50K,Tier-1,NTC,True
+CUST_000215,26-35,Salaried,25K-50K,Tier-1,750+,True
+CUST_000216,46-55,Self-Employed,50K-1L,Tier-2,650-699,True
+CUST_000217,26-35,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000218,21-25,Salaried,50K-1L,Tier-1,650-699,True
+CUST_000219,46-55,Salaried,50K-1L,Tier-1,<650,True
+CUST_000220,36-45,Self-Employed,25K-50K,Tier-2,700-749,True
+CUST_000221,26-35,Salaried,25K-50K,Tier-2,750+,True
+CUST_000222,46-55,Self-Employed,>1L,Tier-2,700-749,True
+CUST_000223,36-45,Salaried,50K-1L,Tier-1,<650,True
+CUST_000224,46-55,Salaried,50K-1L,Tier-2,750+,True
+CUST_000225,46-55,Small Merchant,50K-1L,Tier-2,700-749,True
+CUST_000226,21-25,Small Merchant,50K-1L,Tier-1,650-699,True
+CUST_000227,36-45,Salaried,25K-50K,Tier-1,750+,True
+CUST_000228,26-35,Salaried,<25K,Tier-2,<650,True
+CUST_000229,36-45,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000230,36-45,Self-Employed,25K-50K,Tier-1,<650,True
+CUST_000231,26-35,Self-Employed,50K-1L,Tier-1,700-749,True
+CUST_000232,26-35,Salaried,25K-50K,Tier-2,<650,True
+CUST_000233,26-35,Salaried,50K-1L,Tier-2,700-749,True
+CUST_000234,21-25,Salaried,25K-50K,Tier-1,650-699,True
+CUST_000235,26-35,Salaried,25K-50K,Tier-1,<650,True
+CUST_000236,36-45,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000237,46-55,Self-Employed,<25K,Tier-3,<650,True
+CUST_000238,21-25,Small Merchant,50K-1L,Tier-2,700-749,True
+CUST_000239,36-45,Salaried,<25K,Tier-1,650-699,True
+CUST_000240,36-45,Self-Employed,50K-1L,Tier-3,<650,True
+CUST_000241,46-55,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000242,26-35,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000243,21-25,Salaried,>1L,Tier-1,750+,True
+CUST_000244,36-45,Self-Employed,25K-50K,Tier-1,650-699,True
+CUST_000245,36-45,Self-Employed,50K-1L,Tier-1,750+,True
+CUST_000246,26-35,Self-Employed,50K-1L,Tier-1,NTC,True
+CUST_000247,26-35,Self-Employed,25K-50K,Tier-3,700-749,True
+CUST_000248,26-35,Salaried,25K-50K,Tier-1,650-699,True
+CUST_000249,21-25,Salaried,25K-50K,Tier-2,<650,True
+CUST_000250,46-55,Salaried,50K-1L,Tier-3,700-749,True
+CUST_000251,26-35,Salaried,25K-50K,Tier-2,750+,True
+CUST_000252,26-35,Self-Employed,50K-1L,Tier-1,700-749,True
+CUST_000253,26-35,Salaried,<25K,Tier-3,700-749,True
+CUST_000254,36-45,Salaried,<25K,Tier-1,700-749,True
+CUST_000255,26-35,Self-Employed,<25K,Tier-1,650-699,True
+CUST_000256,26-35,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000257,21-25,Salaried,50K-1L,Tier-1,750+,True
+CUST_000258,36-45,Small Merchant,50K-1L,Tier-1,700-749,True
+CUST_000259,21-25,Salaried,>1L,Tier-2,700-749,True
+CUST_000260,36-45,Small Merchant,25K-50K,Tier-1,750+,True
+CUST_000261,36-45,Self-Employed,50K-1L,Tier-2,750+,True
+CUST_000262,26-35,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000263,26-35,Salaried,>1L,Tier-2,650-699,True
+CUST_000264,21-25,Salaried,50K-1L,Tier-1,750+,True
+CUST_000265,46-55,Small Merchant,<25K,Tier-1,750+,True
+CUST_000266,21-25,Salaried,<25K,Tier-3,750+,True
+CUST_000267,36-45,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000268,26-35,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000269,26-35,Salaried,50K-1L,Tier-2,750+,True
+CUST_000270,26-35,Small Merchant,>1L,Tier-2,650-699,True
+CUST_000271,26-35,Self-Employed,>1L,Tier-3,750+,True
+CUST_000272,21-25,Salaried,25K-50K,Tier-3,700-749,True
+CUST_000273,21-25,Small Merchant,50K-1L,Tier-1,750+,True
+CUST_000274,26-35,Small Merchant,<25K,Tier-1,NTC,True
+CUST_000275,26-35,Salaried,25K-50K,Tier-1,<650,True
+CUST_000276,26-35,Salaried,>1L,Tier-1,<650,True
+CUST_000277,46-55,Small Merchant,25K-50K,Tier-2,650-699,True
+CUST_000278,26-35,Small Merchant,50K-1L,Tier-1,750+,True
+CUST_000279,26-35,Salaried,<25K,Tier-1,750+,True
+CUST_000280,26-35,Self-Employed,25K-50K,Tier-1,650-699,True
+CUST_000281,26-35,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000282,21-25,Small Merchant,25K-50K,Tier-1,700-749,True
+CUST_000283,26-35,Salaried,25K-50K,Tier-2,650-699,True
+CUST_000284,26-35,Self-Employed,<25K,Tier-3,<650,True
+CUST_000285,26-35,Salaried,>1L,Tier-2,700-749,True
+CUST_000286,26-35,Self-Employed,>1L,Tier-1,<650,True
+CUST_000287,36-45,Salaried,50K-1L,Tier-2,750+,True
+CUST_000288,36-45,Salaried,<25K,Tier-2,750+,True
+CUST_000289,26-35,Self-Employed,25K-50K,Tier-2,700-749,True
+CUST_000290,36-45,Salaried,50K-1L,Tier-2,650-699,True
+CUST_000291,21-25,Salaried,<25K,Tier-3,700-749,True
+CUST_000292,56+,Self-Employed,25K-50K,Tier-2,650-699,True
+CUST_000293,26-35,Self-Employed,50K-1L,Tier-1,650-699,True
+CUST_000294,26-35,Small Merchant,50K-1L,Tier-3,700-749,True
+CUST_000295,56+,Salaried,25K-50K,Tier-3,700-749,True
+CUST_000296,36-45,Self-Employed,<25K,Tier-2,750+,True
+CUST_000297,26-35,Salaried,<25K,Tier-2,650-699,True
+CUST_000298,36-45,Salaried,50K-1L,Tier-1,<650,True
+CUST_000299,46-55,Salaried,>1L,Tier-1,NTC,True
+CUST_000300,46-55,Salaried,25K-50K,Tier-1,750+,True
+CUST_000301,36-45,Small Merchant,<25K,Tier-2,750+,True
+CUST_000302,21-25,Salaried,50K-1L,Tier-1,700-749,True
+CUST_000303,26-35,Self-Employed,50K-1L,Tier-3,700-749,True
+CUST_000304,36-45,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000305,26-35,Salaried,50K-1L,Tier-2,700-749,True
+CUST_000306,26-35,Salaried,25K-50K,Tier-1,NTC,True
+CUST_000307,26-35,Small Merchant,25K-50K,Tier-1,750+,True
+CUST_000308,26-35,Small Merchant,25K-50K,Tier-1,750+,True
+CUST_000309,46-55,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000310,46-55,Small Merchant,50K-1L,Tier-3,700-749,True
+CUST_000311,36-45,Salaried,<25K,Tier-1,650-699,True
+CUST_000312,36-45,Salaried,25K-50K,Tier-1,750+,True
+CUST_000313,26-35,Self-Employed,<25K,Tier-1,NTC,True
+CUST_000314,36-45,Self-Employed,50K-1L,Tier-3,<650,True
+CUST_000315,56+,Self-Employed,25K-50K,Tier-2,700-749,True
+CUST_000316,46-55,Self-Employed,25K-50K,Tier-1,NTC,True
+CUST_000317,26-35,Small Merchant,<25K,Tier-1,650-699,True
+CUST_000318,26-35,Salaried,50K-1L,Tier-1,NTC,True
+CUST_000319,46-55,Small Merchant,25K-50K,Tier-2,700-749,True
+CUST_000320,21-25,Salaried,25K-50K,Tier-2,650-699,True
+CUST_000321,46-55,Salaried,50K-1L,Tier-2,700-749,True
+CUST_000322,46-55,Self-Employed,50K-1L,Tier-1,<650,True
+CUST_000323,36-45,Self-Employed,50K-1L,Tier-2,700-749,True
+CUST_000324,36-45,Salaried,25K-50K,Tier-1,NTC,True
+CUST_000325,26-35,Self-Employed,50K-1L,Tier-1,<650,True
+CUST_000326,21-25,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000327,26-35,Self-Employed,50K-1L,Tier-3,NTC,True
+CUST_000328,21-25,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000329,26-35,Salaried,<25K,Tier-1,700-749,True
+CUST_000330,36-45,Salaried,50K-1L,Tier-1,650-699,True
+CUST_000331,36-45,Salaried,50K-1L,Tier-2,700-749,True
+CUST_000332,26-35,Salaried,<25K,Tier-3,700-749,True
+CUST_000333,56+,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000334,46-55,Self-Employed,25K-50K,Tier-2,750+,True
+CUST_000335,26-35,Small Merchant,50K-1L,Tier-2,700-749,True
+CUST_000336,26-35,Self-Employed,<25K,Tier-2,<650,True
+CUST_000337,26-35,Self-Employed,25K-50K,Tier-3,750+,True
+CUST_000338,21-25,Small Merchant,25K-50K,Tier-2,650-699,True
+CUST_000339,46-55,Self-Employed,<25K,Tier-2,700-749,True
+CUST_000340,21-25,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000341,36-45,Salaried,25K-50K,Tier-2,650-699,True
+CUST_000342,56+,Self-Employed,25K-50K,Tier-1,750+,True
+CUST_000343,26-35,Self-Employed,25K-50K,Tier-3,700-749,True
+CUST_000344,36-45,Small Merchant,25K-50K,Tier-2,750+,True
+CUST_000345,36-45,Salaried,25K-50K,Tier-3,750+,True
+CUST_000346,36-45,Self-Employed,50K-1L,Tier-2,650-699,True
+CUST_000347,36-45,Self-Employed,50K-1L,Tier-1,750+,True
+CUST_000348,21-25,Small Merchant,<25K,Tier-1,650-699,True
+CUST_000349,26-35,Self-Employed,25K-50K,Tier-2,NTC,True
+CUST_000350,46-55,Self-Employed,<25K,Tier-1,650-699,True
+CUST_000351,26-35,Self-Employed,25K-50K,Tier-1,650-699,True
+CUST_000352,46-55,Salaried,25K-50K,Tier-2,750+,True
+CUST_000353,36-45,Self-Employed,25K-50K,Tier-1,650-699,True
+CUST_000354,26-35,Salaried,>1L,Tier-1,650-699,True
+CUST_000355,26-35,Self-Employed,25K-50K,Tier-1,NTC,True
+CUST_000356,36-45,Salaried,<25K,Tier-2,700-749,True
+CUST_000357,56+,Self-Employed,>1L,Tier-3,650-699,True
+CUST_000358,26-35,Self-Employed,25K-50K,Tier-1,650-699,True
+CUST_000359,26-35,Salaried,25K-50K,Tier-3,750+,True
+CUST_000360,21-25,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000361,26-35,Self-Employed,<25K,Tier-1,750+,True
+CUST_000362,21-25,Self-Employed,<25K,Tier-2,NTC,True
+CUST_000363,26-35,Small Merchant,50K-1L,Tier-2,650-699,True
+CUST_000364,56+,Salaried,25K-50K,Tier-3,<650,True
+CUST_000365,36-45,Self-Employed,50K-1L,Tier-3,750+,True
+CUST_000366,26-35,Small Merchant,<25K,Tier-3,NTC,True
+CUST_000367,26-35,Salaried,>1L,Tier-3,NTC,True
+CUST_000368,46-55,Salaried,25K-50K,Tier-1,NTC,True
+CUST_000369,26-35,Small Merchant,25K-50K,Tier-2,NTC,True
+CUST_000370,46-55,Salaried,<25K,Tier-1,650-699,True
+CUST_000371,26-35,Salaried,<25K,Tier-2,750+,True
+CUST_000372,26-35,Self-Employed,<25K,Tier-3,750+,True
+CUST_000373,36-45,Salaried,<25K,Tier-2,650-699,True
+CUST_000374,21-25,Salaried,25K-50K,Tier-1,650-699,True
+CUST_000375,36-45,Small Merchant,25K-50K,Tier-2,<650,True
+CUST_000376,36-45,Self-Employed,<25K,Tier-1,650-699,True
+CUST_000377,26-35,Salaried,50K-1L,Tier-2,650-699,True
+CUST_000378,21-25,Small Merchant,25K-50K,Tier-2,650-699,True
+CUST_000379,21-25,Salaried,50K-1L,Tier-2,700-749,True
+CUST_000380,26-35,Salaried,25K-50K,Tier-2,650-699,True
+CUST_000381,26-35,Self-Employed,50K-1L,Tier-1,700-749,True
+CUST_000382,36-45,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000383,26-35,Self-Employed,<25K,Tier-1,700-749,True
+CUST_000384,21-25,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000385,36-45,Salaried,25K-50K,Tier-2,<650,True
+CUST_000386,26-35,Self-Employed,50K-1L,Tier-1,750+,True
+CUST_000387,36-45,Self-Employed,<25K,Tier-1,<650,True
+CUST_000388,56+,Small Merchant,<25K,Tier-3,<650,True
+CUST_000389,26-35,Self-Employed,50K-1L,Tier-3,700-749,True
+CUST_000390,26-35,Small Merchant,25K-50K,Tier-3,750+,True
+CUST_000391,26-35,Self-Employed,50K-1L,Tier-2,700-749,True
+CUST_000392,26-35,Salaried,25K-50K,Tier-2,750+,True
+CUST_000393,26-35,Salaried,<25K,Tier-1,700-749,True
+CUST_000394,26-35,Self-Employed,50K-1L,Tier-1,700-749,True
+CUST_000395,26-35,Small Merchant,50K-1L,Tier-1,750+,True
+CUST_000396,26-35,Self-Employed,50K-1L,Tier-1,650-699,True
+CUST_000397,21-25,Salaried,25K-50K,Tier-2,<650,True
+CUST_000398,36-45,Salaried,25K-50K,Tier-1,750+,True
+CUST_000399,21-25,Salaried,25K-50K,Tier-3,750+,True
+CUST_000400,26-35,Self-Employed,50K-1L,Tier-1,650-699,True
+CUST_000401,21-25,Self-Employed,25K-50K,Tier-1,<650,True
+CUST_000402,46-55,Small Merchant,>1L,Tier-2,700-749,True
+CUST_000403,26-35,Small Merchant,>1L,Tier-2,750+,True
+CUST_000404,26-35,Salaried,<25K,Tier-1,750+,True
+CUST_000405,26-35,Small Merchant,25K-50K,Tier-2,750+,True
+CUST_000406,46-55,Self-Employed,>1L,Tier-2,650-699,True
+CUST_000407,26-35,Salaried,25K-50K,Tier-3,750+,True
+CUST_000408,21-25,Self-Employed,<25K,Tier-1,700-749,True
+CUST_000409,36-45,Small Merchant,<25K,Tier-2,750+,True
+CUST_000410,26-35,Salaried,50K-1L,Tier-1,NTC,True
+CUST_000411,21-25,Small Merchant,>1L,Tier-1,NTC,True
+CUST_000412,26-35,Salaried,25K-50K,Tier-1,750+,True
+CUST_000413,26-35,Self-Employed,25K-50K,Tier-2,700-749,True
+CUST_000414,26-35,Salaried,25K-50K,Tier-1,NTC,True
+CUST_000415,26-35,Small Merchant,>1L,Tier-1,700-749,True
+CUST_000416,26-35,Salaried,<25K,Tier-1,NTC,True
+CUST_000417,36-45,Salaried,<25K,Tier-1,700-749,True
+CUST_000418,46-55,Salaried,50K-1L,Tier-2,650-699,True
+CUST_000419,36-45,Small Merchant,25K-50K,Tier-2,650-699,True
+CUST_000420,36-45,Salaried,50K-1L,Tier-2,750+,True
+CUST_000421,26-35,Self-Employed,<25K,Tier-1,750+,True
+CUST_000422,46-55,Self-Employed,50K-1L,Tier-1,750+,True
+CUST_000423,26-35,Self-Employed,<25K,Tier-2,700-749,True
+CUST_000424,36-45,Self-Employed,25K-50K,Tier-2,700-749,True
+CUST_000425,21-25,Self-Employed,<25K,Tier-2,650-699,True
+CUST_000426,56+,Salaried,50K-1L,Tier-2,750+,True
+CUST_000427,46-55,Salaried,<25K,Tier-1,650-699,True
+CUST_000428,26-35,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000429,26-35,Self-Employed,>1L,Tier-1,750+,True
+CUST_000430,46-55,Self-Employed,50K-1L,Tier-2,<650,True
+CUST_000431,26-35,Self-Employed,<25K,Tier-1,650-699,True
+CUST_000432,26-35,Salaried,50K-1L,Tier-2,750+,True
+CUST_000433,21-25,Self-Employed,<25K,Tier-1,750+,True
+CUST_000434,46-55,Salaried,<25K,Tier-1,NTC,True
+CUST_000435,46-55,Self-Employed,<25K,Tier-3,650-699,True
+CUST_000436,56+,Self-Employed,50K-1L,Tier-2,700-749,True
+CUST_000437,21-25,Salaried,25K-50K,Tier-3,700-749,True
+CUST_000438,46-55,Salaried,50K-1L,Tier-1,NTC,True
+CUST_000439,36-45,Salaried,>1L,Tier-1,700-749,True
+CUST_000440,46-55,Salaried,50K-1L,Tier-3,700-749,True
+CUST_000441,36-45,Salaried,25K-50K,Tier-3,700-749,True
+CUST_000442,26-35,Small Merchant,25K-50K,Tier-2,700-749,True
+CUST_000443,21-25,Self-Employed,50K-1L,Tier-2,<650,True
+CUST_000444,26-35,Self-Employed,25K-50K,Tier-2,650-699,True
+CUST_000445,21-25,Salaried,25K-50K,Tier-1,650-699,True
+CUST_000446,21-25,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000447,21-25,Salaried,<25K,Tier-2,650-699,True
+CUST_000448,26-35,Salaried,25K-50K,Tier-1,750+,True
+CUST_000449,46-55,Small Merchant,25K-50K,Tier-1,700-749,True
+CUST_000450,21-25,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000451,26-35,Salaried,<25K,Tier-1,650-699,True
+CUST_000452,36-45,Self-Employed,<25K,Tier-1,650-699,True
+CUST_000453,46-55,Salaried,25K-50K,Tier-3,650-699,True
+CUST_000454,26-35,Self-Employed,50K-1L,Tier-3,650-699,True
+CUST_000455,26-35,Small Merchant,<25K,Tier-1,NTC,True
+CUST_000456,56+,Salaried,50K-1L,Tier-2,700-749,True
+CUST_000457,26-35,Salaried,50K-1L,Tier-1,<650,True
+CUST_000458,26-35,Self-Employed,25K-50K,Tier-2,700-749,True
+CUST_000459,56+,Salaried,50K-1L,Tier-1,650-699,True
+CUST_000460,36-45,Self-Employed,50K-1L,Tier-1,700-749,True
+CUST_000461,36-45,Salaried,50K-1L,Tier-2,750+,True
+CUST_000462,21-25,Small Merchant,25K-50K,Tier-1,700-749,True
+CUST_000463,46-55,Self-Employed,25K-50K,Tier-2,700-749,True
+CUST_000464,46-55,Self-Employed,25K-50K,Tier-1,750+,True
+CUST_000465,36-45,Salaried,25K-50K,Tier-1,NTC,True
+CUST_000466,36-45,Salaried,50K-1L,Tier-3,700-749,True
+CUST_000467,21-25,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000468,36-45,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000469,26-35,Salaried,<25K,Tier-1,700-749,True
+CUST_000470,56+,Salaried,>1L,Tier-1,650-699,True
+CUST_000471,26-35,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000472,36-45,Salaried,25K-50K,Tier-3,<650,True
+CUST_000473,46-55,Self-Employed,50K-1L,Tier-1,NTC,True
+CUST_000474,26-35,Salaried,<25K,Tier-2,NTC,True
+CUST_000475,26-35,Salaried,<25K,Tier-2,700-749,True
+CUST_000476,21-25,Self-Employed,<25K,Tier-2,700-749,True
+CUST_000477,36-45,Salaried,50K-1L,Tier-3,<650,True
+CUST_000478,21-25,Small Merchant,<25K,Tier-1,700-749,True
+CUST_000479,26-35,Small Merchant,25K-50K,Tier-2,700-749,True
+CUST_000480,36-45,Self-Employed,25K-50K,Tier-3,700-749,True
+CUST_000481,36-45,Self-Employed,25K-50K,Tier-2,<650,True
+CUST_000482,21-25,Salaried,25K-50K,Tier-1,750+,True
+CUST_000483,26-35,Salaried,<25K,Tier-1,650-699,True
+CUST_000484,36-45,Self-Employed,25K-50K,Tier-3,700-749,True
+CUST_000485,26-35,Salaried,25K-50K,Tier-2,<650,True
+CUST_000486,26-35,Salaried,<25K,Tier-3,NTC,True
+CUST_000487,26-35,Salaried,50K-1L,Tier-1,750+,True
+CUST_000488,26-35,Salaried,<25K,Tier-2,650-699,True
+CUST_000489,26-35,Self-Employed,<25K,Tier-2,750+,True
+CUST_000490,36-45,Self-Employed,<25K,Tier-1,750+,True
+CUST_000491,36-45,Salaried,50K-1L,Tier-1,750+,True
+CUST_000492,26-35,Small Merchant,<25K,Tier-3,750+,True
+CUST_000493,26-35,Small Merchant,25K-50K,Tier-1,750+,True
+CUST_000494,26-35,Small Merchant,50K-1L,Tier-1,750+,True
+CUST_000495,36-45,Salaried,50K-1L,Tier-2,650-699,True
+CUST_000496,21-25,Salaried,<25K,Tier-1,700-749,True
+CUST_000497,26-35,Self-Employed,25K-50K,Tier-2,650-699,True
+CUST_000498,26-35,Small Merchant,>1L,Tier-2,<650,True
+CUST_000499,56+,Self-Employed,>1L,Tier-3,750+,True
+CUST_000500,21-25,Small Merchant,25K-50K,Tier-2,750+,True
+CUST_000501,36-45,Self-Employed,25K-50K,Tier-2,650-699,True
+CUST_000502,26-35,Salaried,25K-50K,Tier-3,<650,True
+CUST_000503,26-35,Salaried,>1L,Tier-1,NTC,True
+CUST_000504,26-35,Salaried,50K-1L,Tier-2,750+,True
+CUST_000505,26-35,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000506,26-35,Salaried,<25K,Tier-1,750+,True
+CUST_000507,26-35,Self-Employed,25K-50K,Tier-2,700-749,True
+CUST_000508,36-45,Salaried,<25K,Tier-2,700-749,True
+CUST_000509,21-25,Small Merchant,25K-50K,Tier-1,NTC,True
+CUST_000510,26-35,Self-Employed,<25K,Tier-2,650-699,True
+CUST_000511,46-55,Salaried,50K-1L,Tier-1,700-749,True
+CUST_000512,46-55,Salaried,25K-50K,Tier-1,750+,True
+CUST_000513,26-35,Self-Employed,50K-1L,Tier-1,700-749,True
+CUST_000514,21-25,Salaried,50K-1L,Tier-1,750+,True
+CUST_000515,36-45,Small Merchant,25K-50K,Tier-1,<650,True
+CUST_000516,26-35,Self-Employed,<25K,Tier-1,750+,True
+CUST_000517,21-25,Self-Employed,50K-1L,Tier-1,NTC,True
+CUST_000518,21-25,Self-Employed,<25K,Tier-2,700-749,True
+CUST_000519,36-45,Self-Employed,<25K,Tier-1,750+,True
+CUST_000520,46-55,Salaried,<25K,Tier-2,700-749,True
+CUST_000521,26-35,Small Merchant,25K-50K,Tier-1,650-699,True
+CUST_000522,21-25,Self-Employed,25K-50K,Tier-2,750+,True
+CUST_000523,36-45,Small Merchant,50K-1L,Tier-1,700-749,True
+CUST_000524,26-35,Self-Employed,25K-50K,Tier-1,750+,True
+CUST_000525,56+,Salaried,<25K,Tier-2,700-749,True
+CUST_000526,26-35,Small Merchant,>1L,Tier-3,650-699,True
+CUST_000527,46-55,Self-Employed,25K-50K,Tier-2,750+,True
+CUST_000528,56+,Self-Employed,<25K,Tier-1,650-699,True
+CUST_000529,21-25,Salaried,50K-1L,Tier-2,700-749,True
+CUST_000530,26-35,Salaried,50K-1L,Tier-1,700-749,True
+CUST_000531,36-45,Salaried,25K-50K,Tier-2,650-699,True
+CUST_000532,36-45,Self-Employed,25K-50K,Tier-2,750+,True
+CUST_000533,36-45,Salaried,50K-1L,Tier-2,750+,True
+CUST_000534,21-25,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000535,26-35,Self-Employed,50K-1L,Tier-1,750+,True
+CUST_000536,36-45,Salaried,>1L,Tier-2,750+,True
+CUST_000537,36-45,Salaried,<25K,Tier-2,650-699,True
+CUST_000538,46-55,Self-Employed,<25K,Tier-3,650-699,True
+CUST_000539,21-25,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000540,26-35,Salaried,25K-50K,Tier-1,650-699,True
+CUST_000541,21-25,Self-Employed,50K-1L,Tier-1,700-749,True
+CUST_000542,21-25,Small Merchant,25K-50K,Tier-2,700-749,True
+CUST_000543,26-35,Small Merchant,50K-1L,Tier-2,750+,True
+CUST_000544,36-45,Salaried,25K-50K,Tier-1,750+,True
+CUST_000545,26-35,Salaried,25K-50K,Tier-2,750+,True
+CUST_000546,26-35,Self-Employed,>1L,Tier-3,<650,True
+CUST_000547,26-35,Salaried,50K-1L,Tier-1,700-749,True
+CUST_000548,21-25,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000549,26-35,Self-Employed,25K-50K,Tier-2,650-699,True
+CUST_000550,46-55,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000551,26-35,Salaried,50K-1L,Tier-3,NTC,True
+CUST_000552,21-25,Self-Employed,50K-1L,Tier-2,<650,True
+CUST_000553,26-35,Salaried,25K-50K,Tier-1,NTC,True
+CUST_000554,36-45,Salaried,>1L,Tier-3,700-749,True
+CUST_000555,36-45,Salaried,>1L,Tier-1,<650,True
+CUST_000556,21-25,Self-Employed,<25K,Tier-2,700-749,True
+CUST_000557,56+,Salaried,25K-50K,Tier-1,750+,True
+CUST_000558,36-45,Self-Employed,25K-50K,Tier-1,<650,True
+CUST_000559,26-35,Self-Employed,25K-50K,Tier-1,650-699,True
+CUST_000560,26-35,Salaried,25K-50K,Tier-3,650-699,True
+CUST_000561,26-35,Salaried,<25K,Tier-1,750+,True
+CUST_000562,36-45,Self-Employed,<25K,Tier-3,650-699,True
+CUST_000563,21-25,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000564,26-35,Small Merchant,<25K,Tier-1,700-749,True
+CUST_000565,36-45,Salaried,25K-50K,Tier-3,650-699,True
+CUST_000566,21-25,Small Merchant,>1L,Tier-1,750+,True
+CUST_000567,26-35,Self-Employed,25K-50K,Tier-2,650-699,True
+CUST_000568,36-45,Salaried,<25K,Tier-3,700-749,True
+CUST_000569,21-25,Small Merchant,50K-1L,Tier-1,<650,True
+CUST_000570,26-35,Salaried,25K-50K,Tier-3,700-749,True
+CUST_000571,21-25,Self-Employed,<25K,Tier-1,650-699,True
+CUST_000572,26-35,Small Merchant,<25K,Tier-2,650-699,True
+CUST_000573,26-35,Salaried,25K-50K,Tier-1,650-699,True
+CUST_000574,21-25,Salaried,50K-1L,Tier-2,700-749,True
+CUST_000575,36-45,Self-Employed,>1L,Tier-2,700-749,True
+CUST_000576,26-35,Salaried,>1L,Tier-2,700-749,True
+CUST_000577,26-35,Salaried,<25K,Tier-3,750+,True
+CUST_000578,21-25,Small Merchant,25K-50K,Tier-2,NTC,True
+CUST_000579,56+,Salaried,50K-1L,Tier-1,750+,True
+CUST_000580,46-55,Salaried,>1L,Tier-1,750+,True
+CUST_000581,36-45,Salaried,50K-1L,Tier-3,650-699,True
+CUST_000582,36-45,Self-Employed,50K-1L,Tier-3,<650,True
+CUST_000583,36-45,Small Merchant,25K-50K,Tier-2,650-699,True
+CUST_000584,56+,Small Merchant,25K-50K,Tier-1,700-749,True
+CUST_000585,21-25,Salaried,<25K,Tier-2,<650,True
+CUST_000586,46-55,Salaried,<25K,Tier-2,750+,True
+CUST_000587,46-55,Salaried,<25K,Tier-2,750+,True
+CUST_000588,36-45,Small Merchant,50K-1L,Tier-3,700-749,True
+CUST_000589,46-55,Salaried,<25K,Tier-1,650-699,True
+CUST_000590,26-35,Small Merchant,50K-1L,Tier-3,700-749,True
+CUST_000591,26-35,Small Merchant,50K-1L,Tier-3,750+,True
+CUST_000592,26-35,Self-Employed,<25K,Tier-1,750+,True
+CUST_000593,21-25,Self-Employed,>1L,Tier-3,700-749,True
+CUST_000594,56+,Small Merchant,<25K,Tier-2,NTC,True
+CUST_000595,56+,Salaried,25K-50K,Tier-3,650-699,True
+CUST_000596,36-45,Salaried,>1L,Tier-1,750+,True
+CUST_000597,21-25,Self-Employed,25K-50K,Tier-3,700-749,True
+CUST_000598,26-35,Salaried,<25K,Tier-1,<650,True
+CUST_000599,21-25,Salaried,50K-1L,Tier-3,750+,True
+CUST_000600,26-35,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000601,46-55,Self-Employed,50K-1L,Tier-1,<650,True
+CUST_000602,46-55,Salaried,25K-50K,Tier-3,<650,True
+CUST_000603,26-35,Salaried,50K-1L,Tier-2,750+,True
+CUST_000604,21-25,Self-Employed,25K-50K,Tier-2,<650,True
+CUST_000605,46-55,Salaried,50K-1L,Tier-1,<650,True
+CUST_000606,26-35,Salaried,50K-1L,Tier-2,750+,True
+CUST_000607,26-35,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000608,46-55,Salaried,25K-50K,Tier-1,650-699,True
+CUST_000609,36-45,Self-Employed,<25K,Tier-1,650-699,True
+CUST_000610,26-35,Salaried,50K-1L,Tier-1,700-749,True
+CUST_000611,26-35,Self-Employed,<25K,Tier-2,650-699,True
+CUST_000612,46-55,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000613,26-35,Salaried,<25K,Tier-2,700-749,True
+CUST_000614,21-25,Salaried,25K-50K,Tier-3,700-749,True
+CUST_000615,26-35,Small Merchant,50K-1L,Tier-1,700-749,True
+CUST_000616,46-55,Salaried,50K-1L,Tier-2,<650,True
+CUST_000617,46-55,Self-Employed,25K-50K,Tier-3,750+,True
+CUST_000618,36-45,Self-Employed,<25K,Tier-2,650-699,True
+CUST_000619,56+,Small Merchant,50K-1L,Tier-1,700-749,True
+CUST_000620,56+,Salaried,>1L,Tier-2,750+,True
+CUST_000621,26-35,Small Merchant,>1L,Tier-1,700-749,True
+CUST_000622,26-35,Salaried,25K-50K,Tier-2,750+,True
+CUST_000623,36-45,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000624,21-25,Self-Employed,50K-1L,Tier-3,NTC,True
+CUST_000625,26-35,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000626,26-35,Salaried,25K-50K,Tier-2,<650,True
+CUST_000627,26-35,Salaried,25K-50K,Tier-2,<650,True
+CUST_000628,46-55,Salaried,25K-50K,Tier-2,NTC,True
+CUST_000629,46-55,Salaried,50K-1L,Tier-1,650-699,True
+CUST_000630,26-35,Self-Employed,<25K,Tier-3,650-699,True
+CUST_000631,56+,Salaried,50K-1L,Tier-1,700-749,True
+CUST_000632,36-45,Salaried,<25K,Tier-3,750+,True
+CUST_000633,36-45,Small Merchant,50K-1L,Tier-2,650-699,True
+CUST_000634,26-35,Salaried,<25K,Tier-3,750+,True
+CUST_000635,21-25,Salaried,50K-1L,Tier-3,650-699,True
+CUST_000636,26-35,Small Merchant,50K-1L,Tier-1,750+,True
+CUST_000637,26-35,Self-Employed,<25K,Tier-1,700-749,True
+CUST_000638,36-45,Salaried,50K-1L,Tier-2,700-749,True
+CUST_000639,26-35,Small Merchant,50K-1L,Tier-2,650-699,True
+CUST_000640,26-35,Salaried,25K-50K,Tier-3,750+,True
+CUST_000641,36-45,Self-Employed,25K-50K,Tier-1,<650,True
+CUST_000642,36-45,Self-Employed,<25K,Tier-3,700-749,True
+CUST_000643,36-45,Salaried,25K-50K,Tier-3,650-699,True
+CUST_000644,56+,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000645,26-35,Salaried,50K-1L,Tier-3,700-749,True
+CUST_000646,21-25,Salaried,50K-1L,Tier-3,700-749,True
+CUST_000647,36-45,Self-Employed,25K-50K,Tier-1,<650,True
+CUST_000648,56+,Self-Employed,50K-1L,Tier-1,750+,True
+CUST_000649,46-55,Salaried,<25K,Tier-2,750+,True
+CUST_000650,36-45,Self-Employed,25K-50K,Tier-2,750+,True
+CUST_000651,36-45,Self-Employed,>1L,Tier-1,700-749,True
+CUST_000652,26-35,Salaried,50K-1L,Tier-2,650-699,True
+CUST_000653,36-45,Salaried,25K-50K,Tier-2,750+,True
+CUST_000654,36-45,Salaried,50K-1L,Tier-3,750+,True
+CUST_000655,26-35,Salaried,<25K,Tier-1,750+,True
+CUST_000656,36-45,Salaried,50K-1L,Tier-1,<650,True
+CUST_000657,26-35,Self-Employed,25K-50K,Tier-2,650-699,True
+CUST_000658,26-35,Salaried,50K-1L,Tier-2,750+,True
+CUST_000659,36-45,Small Merchant,<25K,Tier-3,700-749,True
+CUST_000660,46-55,Salaried,25K-50K,Tier-1,750+,True
+CUST_000661,21-25,Salaried,25K-50K,Tier-2,750+,True
+CUST_000662,26-35,Salaried,50K-1L,Tier-2,700-749,True
+CUST_000663,36-45,Salaried,25K-50K,Tier-1,650-699,True
+CUST_000664,36-45,Salaried,50K-1L,Tier-2,750+,True
+CUST_000665,21-25,Self-Employed,25K-50K,Tier-1,NTC,True
+CUST_000666,26-35,Salaried,<25K,Tier-1,<650,True
+CUST_000667,26-35,Small Merchant,<25K,Tier-2,700-749,True
+CUST_000668,26-35,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000669,36-45,Salaried,50K-1L,Tier-1,650-699,True
+CUST_000670,36-45,Self-Employed,25K-50K,Tier-3,NTC,True
+CUST_000671,26-35,Small Merchant,25K-50K,Tier-1,NTC,True
+CUST_000672,46-55,Salaried,25K-50K,Tier-2,650-699,True
+CUST_000673,36-45,Self-Employed,<25K,Tier-1,700-749,True
+CUST_000674,21-25,Small Merchant,25K-50K,Tier-2,<650,True
+CUST_000675,56+,Self-Employed,50K-1L,Tier-1,750+,True
+CUST_000676,26-35,Salaried,25K-50K,Tier-2,650-699,True
+CUST_000677,36-45,Self-Employed,25K-50K,Tier-2,700-749,True
+CUST_000678,26-35,Self-Employed,<25K,Tier-3,<650,True
+CUST_000679,36-45,Salaried,<25K,Tier-1,650-699,True
+CUST_000680,26-35,Salaried,25K-50K,Tier-1,750+,True
+CUST_000681,26-35,Salaried,25K-50K,Tier-1,NTC,True
+CUST_000682,26-35,Salaried,50K-1L,Tier-3,750+,True
+CUST_000683,36-45,Salaried,<25K,Tier-2,750+,True
+CUST_000684,21-25,Salaried,25K-50K,Tier-3,650-699,True
+CUST_000685,26-35,Salaried,<25K,Tier-1,650-699,True
+CUST_000686,36-45,Salaried,50K-1L,Tier-1,750+,True
+CUST_000687,21-25,Small Merchant,50K-1L,Tier-1,700-749,True
+CUST_000688,26-35,Self-Employed,50K-1L,Tier-1,750+,True
+CUST_000689,26-35,Salaried,>1L,Tier-1,700-749,True
+CUST_000690,46-55,Self-Employed,25K-50K,Tier-2,<650,True
+CUST_000691,36-45,Salaried,>1L,Tier-1,700-749,True
+CUST_000692,36-45,Self-Employed,50K-1L,Tier-1,700-749,True
+CUST_000693,26-35,Salaried,50K-1L,Tier-3,NTC,True
+CUST_000694,21-25,Small Merchant,<25K,Tier-1,<650,True
+CUST_000695,26-35,Salaried,50K-1L,Tier-2,750+,True
+CUST_000696,36-45,Self-Employed,>1L,Tier-2,650-699,True
+CUST_000697,26-35,Self-Employed,<25K,Tier-2,650-699,True
+CUST_000698,26-35,Self-Employed,25K-50K,Tier-3,700-749,True
+CUST_000699,56+,Salaried,25K-50K,Tier-1,750+,True
+CUST_000700,46-55,Small Merchant,<25K,Tier-2,650-699,True
+CUST_000701,56+,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000702,26-35,Salaried,50K-1L,Tier-1,750+,True
+CUST_000703,26-35,Salaried,25K-50K,Tier-2,<650,True
+CUST_000704,26-35,Self-Employed,<25K,Tier-1,700-749,True
+CUST_000705,36-45,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000706,56+,Salaried,<25K,Tier-1,700-749,True
+CUST_000707,26-35,Self-Employed,25K-50K,Tier-2,750+,True
+CUST_000708,21-25,Self-Employed,25K-50K,Tier-1,750+,True
+CUST_000709,56+,Salaried,25K-50K,Tier-2,<650,True
+CUST_000710,26-35,Salaried,50K-1L,Tier-2,<650,True
+CUST_000711,36-45,Salaried,>1L,Tier-1,700-749,True
+CUST_000712,36-45,Self-Employed,<25K,Tier-1,NTC,True
+CUST_000713,46-55,Self-Employed,50K-1L,Tier-2,700-749,True
+CUST_000714,56+,Salaried,25K-50K,Tier-2,<650,True
+CUST_000715,46-55,Small Merchant,25K-50K,Tier-2,NTC,True
+CUST_000716,26-35,Self-Employed,50K-1L,Tier-1,700-749,True
+CUST_000717,36-45,Small Merchant,25K-50K,Tier-1,NTC,True
+CUST_000718,46-55,Self-Employed,25K-50K,Tier-3,NTC,True
+CUST_000719,26-35,Salaried,25K-50K,Tier-2,750+,True
+CUST_000720,26-35,Self-Employed,50K-1L,Tier-2,NTC,True
+CUST_000721,36-45,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000722,36-45,Small Merchant,50K-1L,Tier-3,700-749,True
+CUST_000723,36-45,Salaried,<25K,Tier-1,700-749,True
+CUST_000724,36-45,Self-Employed,25K-50K,Tier-2,750+,True
+CUST_000725,26-35,Small Merchant,50K-1L,Tier-2,<650,True
+CUST_000726,21-25,Self-Employed,<25K,Tier-2,650-699,True
+CUST_000727,26-35,Salaried,50K-1L,Tier-2,650-699,True
+CUST_000728,36-45,Salaried,50K-1L,Tier-1,750+,True
+CUST_000729,36-45,Small Merchant,50K-1L,Tier-2,650-699,True
+CUST_000730,36-45,Self-Employed,25K-50K,Tier-2,NTC,True
+CUST_000731,26-35,Small Merchant,>1L,Tier-1,700-749,True
+CUST_000732,21-25,Salaried,25K-50K,Tier-2,750+,True
+CUST_000733,36-45,Small Merchant,50K-1L,Tier-2,750+,True
+CUST_000734,26-35,Self-Employed,50K-1L,Tier-3,650-699,True
+CUST_000735,26-35,Self-Employed,<25K,Tier-1,700-749,True
+CUST_000736,26-35,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000737,26-35,Salaried,50K-1L,Tier-1,650-699,True
+CUST_000738,26-35,Salaried,>1L,Tier-2,700-749,True
+CUST_000739,26-35,Self-Employed,25K-50K,Tier-2,650-699,True
+CUST_000740,26-35,Salaried,<25K,Tier-2,700-749,True
+CUST_000741,26-35,Salaried,25K-50K,Tier-1,650-699,True
+CUST_000742,26-35,Salaried,50K-1L,Tier-2,NTC,True
+CUST_000743,36-45,Small Merchant,<25K,Tier-2,700-749,True
+CUST_000744,46-55,Self-Employed,25K-50K,Tier-3,750+,True
+CUST_000745,26-35,Small Merchant,>1L,Tier-1,700-749,True
+CUST_000746,26-35,Small Merchant,50K-1L,Tier-1,750+,True
+CUST_000747,26-35,Salaried,50K-1L,Tier-1,700-749,True
+CUST_000748,46-55,Salaried,>1L,Tier-2,<650,True
+CUST_000749,21-25,Self-Employed,50K-1L,Tier-3,700-749,True
+CUST_000750,21-25,Self-Employed,50K-1L,Tier-3,750+,True
+CUST_000751,36-45,Small Merchant,50K-1L,Tier-1,700-749,True
+CUST_000752,26-35,Salaried,<25K,Tier-2,700-749,True
+CUST_000753,36-45,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000754,26-35,Salaried,50K-1L,Tier-2,700-749,True
+CUST_000755,36-45,Self-Employed,25K-50K,Tier-2,<650,True
+CUST_000756,46-55,Salaried,50K-1L,Tier-1,<650,True
+CUST_000757,36-45,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000758,26-35,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000759,56+,Salaried,50K-1L,Tier-3,750+,True
+CUST_000760,36-45,Salaried,>1L,Tier-2,700-749,True
+CUST_000761,21-25,Salaried,25K-50K,Tier-2,NTC,True
+CUST_000762,26-35,Self-Employed,>1L,Tier-1,700-749,True
+CUST_000763,36-45,Salaried,<25K,Tier-1,750+,True
+CUST_000764,26-35,Salaried,50K-1L,Tier-3,750+,True
+CUST_000765,46-55,Small Merchant,25K-50K,Tier-2,650-699,True
+CUST_000766,21-25,Salaried,50K-1L,Tier-2,650-699,True
+CUST_000767,21-25,Self-Employed,<25K,Tier-2,750+,True
+CUST_000768,26-35,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000769,26-35,Salaried,25K-50K,Tier-1,<650,True
+CUST_000770,26-35,Salaried,50K-1L,Tier-1,750+,True
+CUST_000771,21-25,Self-Employed,50K-1L,Tier-2,700-749,True
+CUST_000772,26-35,Self-Employed,<25K,Tier-2,750+,True
+CUST_000773,46-55,Salaried,25K-50K,Tier-1,750+,True
+CUST_000774,21-25,Salaried,<25K,Tier-2,<650,True
+CUST_000775,36-45,Salaried,25K-50K,Tier-3,700-749,True
+CUST_000776,26-35,Small Merchant,25K-50K,Tier-2,700-749,True
+CUST_000777,26-35,Self-Employed,50K-1L,Tier-1,700-749,True
+CUST_000778,26-35,Salaried,25K-50K,Tier-2,750+,True
+CUST_000779,36-45,Self-Employed,<25K,Tier-2,700-749,True
+CUST_000780,26-35,Small Merchant,50K-1L,Tier-3,750+,True
+CUST_000781,26-35,Salaried,<25K,Tier-2,<650,True
+CUST_000782,26-35,Salaried,<25K,Tier-3,700-749,True
+CUST_000783,26-35,Salaried,<25K,Tier-3,650-699,True
+CUST_000784,36-45,Self-Employed,50K-1L,Tier-3,650-699,True
+CUST_000785,26-35,Salaried,50K-1L,Tier-1,700-749,True
+CUST_000786,46-55,Salaried,25K-50K,Tier-3,700-749,True
+CUST_000787,26-35,Small Merchant,25K-50K,Tier-2,700-749,True
+CUST_000788,26-35,Salaried,<25K,Tier-1,700-749,True
+CUST_000789,26-35,Salaried,25K-50K,Tier-2,<650,True
+CUST_000790,26-35,Self-Employed,50K-1L,Tier-2,700-749,True
+CUST_000791,26-35,Salaried,50K-1L,Tier-1,<650,True
+CUST_000792,36-45,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000793,21-25,Salaried,<25K,Tier-3,700-749,True
+CUST_000794,26-35,Salaried,50K-1L,Tier-2,650-699,True
+CUST_000795,21-25,Salaried,>1L,Tier-3,650-699,True
+CUST_000796,46-55,Self-Employed,50K-1L,Tier-3,650-699,True
+CUST_000797,36-45,Salaried,50K-1L,Tier-1,700-749,True
+CUST_000798,36-45,Salaried,25K-50K,Tier-1,650-699,True
+CUST_000799,46-55,Salaried,25K-50K,Tier-1,<650,True
+CUST_000800,26-35,Self-Employed,<25K,Tier-2,700-749,True
+CUST_000801,21-25,Salaried,<25K,Tier-2,750+,True
+CUST_000802,46-55,Self-Employed,25K-50K,Tier-2,700-749,True
+CUST_000803,21-25,Self-Employed,25K-50K,Tier-3,750+,True
+CUST_000804,26-35,Self-Employed,50K-1L,Tier-2,750+,True
+CUST_000805,21-25,Salaried,25K-50K,Tier-1,750+,True
+CUST_000806,26-35,Small Merchant,25K-50K,Tier-1,750+,True
+CUST_000807,36-45,Self-Employed,<25K,Tier-1,700-749,True
+CUST_000808,36-45,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000809,26-35,Small Merchant,25K-50K,Tier-1,650-699,True
+CUST_000810,36-45,Self-Employed,25K-50K,Tier-2,700-749,True
+CUST_000811,26-35,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000812,36-45,Self-Employed,50K-1L,Tier-2,750+,True
+CUST_000813,26-35,Self-Employed,<25K,Tier-1,700-749,True
+CUST_000814,26-35,Self-Employed,50K-1L,Tier-2,650-699,True
+CUST_000815,56+,Salaried,<25K,Tier-1,NTC,True
+CUST_000816,26-35,Salaried,25K-50K,Tier-1,<650,True
+CUST_000817,26-35,Small Merchant,25K-50K,Tier-2,750+,True
+CUST_000818,36-45,Small Merchant,50K-1L,Tier-2,700-749,True
+CUST_000819,26-35,Self-Employed,50K-1L,Tier-1,<650,True
+CUST_000820,36-45,Salaried,25K-50K,Tier-1,<650,True
+CUST_000821,26-35,Salaried,<25K,Tier-3,750+,True
+CUST_000822,26-35,Salaried,25K-50K,Tier-2,750+,True
+CUST_000823,21-25,Salaried,25K-50K,Tier-3,750+,True
+CUST_000824,26-35,Small Merchant,25K-50K,Tier-2,650-699,True
+CUST_000825,46-55,Self-Employed,25K-50K,Tier-1,<650,True
+CUST_000826,21-25,Salaried,>1L,Tier-3,NTC,True
+CUST_000827,46-55,Self-Employed,25K-50K,Tier-2,NTC,True
+CUST_000828,26-35,Self-Employed,50K-1L,Tier-3,700-749,True
+CUST_000829,26-35,Self-Employed,<25K,Tier-1,<650,True
+CUST_000830,36-45,Small Merchant,50K-1L,Tier-1,650-699,True
+CUST_000831,56+,Salaried,<25K,Tier-3,650-699,True
+CUST_000832,21-25,Self-Employed,50K-1L,Tier-1,NTC,True
+CUST_000833,26-35,Salaried,50K-1L,Tier-1,NTC,True
+CUST_000834,36-45,Small Merchant,25K-50K,Tier-1,750+,True
+CUST_000835,46-55,Salaried,<25K,Tier-1,700-749,True
+CUST_000836,26-35,Salaried,>1L,Tier-2,700-749,True
+CUST_000837,36-45,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000838,36-45,Salaried,>1L,Tier-3,750+,True
+CUST_000839,26-35,Small Merchant,>1L,Tier-1,650-699,True
+CUST_000840,36-45,Salaried,50K-1L,Tier-2,700-749,True
+CUST_000841,26-35,Salaried,50K-1L,Tier-1,NTC,True
+CUST_000842,36-45,Salaried,50K-1L,Tier-1,650-699,True
+CUST_000843,36-45,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000844,26-35,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000845,26-35,Self-Employed,25K-50K,Tier-3,650-699,True
+CUST_000846,26-35,Salaried,25K-50K,Tier-1,<650,True
+CUST_000847,26-35,Salaried,25K-50K,Tier-1,650-699,True
+CUST_000848,56+,Salaried,50K-1L,Tier-1,700-749,True
+CUST_000849,56+,Small Merchant,25K-50K,Tier-2,750+,True
+CUST_000850,26-35,Self-Employed,25K-50K,Tier-1,750+,True
+CUST_000851,21-25,Self-Employed,25K-50K,Tier-2,700-749,True
+CUST_000852,26-35,Salaried,25K-50K,Tier-3,650-699,True
+CUST_000853,21-25,Salaried,50K-1L,Tier-3,650-699,True
+CUST_000854,36-45,Self-Employed,<25K,Tier-2,700-749,True
+CUST_000855,36-45,Salaried,50K-1L,Tier-3,700-749,True
+CUST_000856,26-35,Self-Employed,<25K,Tier-1,750+,True
+CUST_000857,26-35,Self-Employed,25K-50K,Tier-3,<650,True
+CUST_000858,26-35,Salaried,25K-50K,Tier-1,650-699,True
+CUST_000859,36-45,Salaried,25K-50K,Tier-3,700-749,True
+CUST_000860,36-45,Small Merchant,25K-50K,Tier-1,<650,True
+CUST_000861,36-45,Self-Employed,>1L,Tier-2,<650,True
+CUST_000862,26-35,Salaried,<25K,Tier-3,700-749,True
+CUST_000863,21-25,Salaried,50K-1L,Tier-1,650-699,True
+CUST_000864,26-35,Self-Employed,50K-1L,Tier-1,650-699,True
+CUST_000865,26-35,Self-Employed,<25K,Tier-3,<650,True
+CUST_000866,36-45,Small Merchant,25K-50K,Tier-2,NTC,True
+CUST_000867,26-35,Salaried,25K-50K,Tier-3,750+,True
+CUST_000868,26-35,Self-Employed,25K-50K,Tier-2,700-749,True
+CUST_000869,26-35,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000870,36-45,Salaried,25K-50K,Tier-1,650-699,True
+CUST_000871,21-25,Self-Employed,50K-1L,Tier-1,700-749,True
+CUST_000872,21-25,Small Merchant,>1L,Tier-2,<650,True
+CUST_000873,26-35,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000874,26-35,Self-Employed,25K-50K,Tier-1,750+,True
+CUST_000875,26-35,Salaried,25K-50K,Tier-1,650-699,True
+CUST_000876,36-45,Small Merchant,50K-1L,Tier-2,650-699,True
+CUST_000877,36-45,Self-Employed,25K-50K,Tier-3,650-699,True
+CUST_000878,26-35,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000879,26-35,Salaried,<25K,Tier-2,650-699,True
+CUST_000880,21-25,Salaried,50K-1L,Tier-2,650-699,True
+CUST_000881,26-35,Salaried,25K-50K,Tier-1,750+,True
+CUST_000882,56+,Salaried,50K-1L,Tier-1,750+,True
+CUST_000883,56+,Salaried,50K-1L,Tier-1,700-749,True
+CUST_000884,26-35,Small Merchant,50K-1L,Tier-3,650-699,True
+CUST_000885,36-45,Salaried,50K-1L,Tier-1,750+,True
+CUST_000886,21-25,Salaried,50K-1L,Tier-2,NTC,True
+CUST_000887,26-35,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000888,21-25,Small Merchant,25K-50K,Tier-1,700-749,True
+CUST_000889,26-35,Small Merchant,50K-1L,Tier-1,<650,True
+CUST_000890,36-45,Salaried,<25K,Tier-1,<650,True
+CUST_000891,36-45,Salaried,<25K,Tier-2,700-749,True
+CUST_000892,36-45,Salaried,<25K,Tier-1,<650,True
+CUST_000893,36-45,Small Merchant,>1L,Tier-2,<650,True
+CUST_000894,36-45,Self-Employed,50K-1L,Tier-1,650-699,True
+CUST_000895,56+,Self-Employed,50K-1L,Tier-3,700-749,True
+CUST_000896,26-35,Self-Employed,25K-50K,Tier-1,750+,True
+CUST_000897,26-35,Salaried,25K-50K,Tier-2,650-699,True
+CUST_000898,26-35,Salaried,50K-1L,Tier-1,750+,True
+CUST_000899,46-55,Self-Employed,<25K,Tier-1,650-699,True
+CUST_000900,26-35,Salaried,<25K,Tier-2,700-749,True
+CUST_000901,26-35,Salaried,50K-1L,Tier-2,650-699,True
+CUST_000902,36-45,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000903,26-35,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000904,21-25,Self-Employed,<25K,Tier-3,650-699,True
+CUST_000905,46-55,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000906,46-55,Self-Employed,25K-50K,Tier-2,650-699,True
+CUST_000907,26-35,Self-Employed,<25K,Tier-3,650-699,True
+CUST_000908,26-35,Small Merchant,<25K,Tier-3,<650,True
+CUST_000909,26-35,Small Merchant,25K-50K,Tier-1,750+,True
+CUST_000910,36-45,Salaried,<25K,Tier-1,650-699,True
+CUST_000911,46-55,Small Merchant,<25K,Tier-2,700-749,True
+CUST_000912,26-35,Self-Employed,25K-50K,Tier-2,650-699,True
+CUST_000913,36-45,Salaried,<25K,Tier-2,700-749,True
+CUST_000914,26-35,Self-Employed,50K-1L,Tier-1,650-699,True
+CUST_000915,26-35,Salaried,<25K,Tier-3,700-749,True
+CUST_000916,26-35,Salaried,>1L,Tier-1,700-749,True
+CUST_000917,36-45,Salaried,50K-1L,Tier-2,700-749,True
+CUST_000918,26-35,Self-Employed,>1L,Tier-1,NTC,True
+CUST_000919,26-35,Salaried,50K-1L,Tier-3,700-749,True
+CUST_000920,26-35,Small Merchant,25K-50K,Tier-1,650-699,True
+CUST_000921,46-55,Salaried,50K-1L,Tier-2,650-699,True
+CUST_000922,26-35,Self-Employed,>1L,Tier-1,<650,True
+CUST_000923,26-35,Salaried,25K-50K,Tier-2,650-699,True
+CUST_000924,36-45,Salaried,25K-50K,Tier-3,750+,True
+CUST_000925,36-45,Self-Employed,<25K,Tier-3,750+,True
+CUST_000926,36-45,Small Merchant,25K-50K,Tier-1,750+,True
+CUST_000927,36-45,Salaried,<25K,Tier-2,700-749,True
+CUST_000928,36-45,Salaried,50K-1L,Tier-3,650-699,True
+CUST_000929,36-45,Self-Employed,<25K,Tier-2,700-749,True
+CUST_000930,26-35,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000931,26-35,Salaried,50K-1L,Tier-1,700-749,True
+CUST_000932,36-45,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000933,21-25,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000934,21-25,Salaried,50K-1L,Tier-1,650-699,True
+CUST_000935,26-35,Salaried,50K-1L,Tier-1,700-749,True
+CUST_000936,36-45,Salaried,<25K,Tier-2,650-699,True
+CUST_000937,46-55,Salaried,50K-1L,Tier-1,700-749,True
+CUST_000938,26-35,Self-Employed,<25K,Tier-1,NTC,True
+CUST_000939,36-45,Small Merchant,25K-50K,Tier-1,<650,True
+CUST_000940,36-45,Salaried,25K-50K,Tier-2,750+,True
+CUST_000941,21-25,Salaried,>1L,Tier-3,750+,True
+CUST_000942,36-45,Salaried,50K-1L,Tier-1,700-749,True
+CUST_000943,21-25,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000944,26-35,Salaried,50K-1L,Tier-1,750+,True
+CUST_000945,21-25,Self-Employed,50K-1L,Tier-1,650-699,True
+CUST_000946,26-35,Self-Employed,25K-50K,Tier-1,700-749,True
+CUST_000947,21-25,Salaried,25K-50K,Tier-3,700-749,True
+CUST_000948,46-55,Salaried,50K-1L,Tier-2,650-699,True
+CUST_000949,26-35,Small Merchant,<25K,Tier-1,750+,True
+CUST_000950,26-35,Salaried,25K-50K,Tier-2,NTC,True
+CUST_000951,21-25,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000952,26-35,Salaried,25K-50K,Tier-2,650-699,True
+CUST_000953,56+,Salaried,50K-1L,Tier-2,750+,True
+CUST_000954,46-55,Self-Employed,<25K,Tier-2,650-699,True
+CUST_000955,26-35,Small Merchant,50K-1L,Tier-1,700-749,True
+CUST_000956,56+,Self-Employed,25K-50K,Tier-1,650-699,True
+CUST_000957,26-35,Small Merchant,>1L,Tier-1,700-749,True
+CUST_000958,26-35,Salaried,25K-50K,Tier-3,750+,True
+CUST_000959,26-35,Self-Employed,25K-50K,Tier-1,NTC,True
+CUST_000960,56+,Salaried,>1L,Tier-3,650-699,True
+CUST_000961,26-35,Small Merchant,<25K,Tier-1,750+,True
+CUST_000962,36-45,Self-Employed,50K-1L,Tier-1,700-749,True
+CUST_000963,26-35,Small Merchant,50K-1L,Tier-3,650-699,True
+CUST_000964,36-45,Salaried,<25K,Tier-2,700-749,True
+CUST_000965,26-35,Self-Employed,25K-50K,Tier-1,750+,True
+CUST_000966,26-35,Self-Employed,25K-50K,Tier-2,700-749,True
+CUST_000967,36-45,Salaried,50K-1L,Tier-2,650-699,True
+CUST_000968,26-35,Salaried,50K-1L,Tier-1,650-699,True
+CUST_000969,26-35,Self-Employed,>1L,Tier-2,<650,True
+CUST_000970,46-55,Small Merchant,50K-1L,Tier-2,650-699,True
+CUST_000971,26-35,Salaried,25K-50K,Tier-1,750+,True
+CUST_000972,26-35,Salaried,25K-50K,Tier-2,700-749,True
+CUST_000973,26-35,Small Merchant,50K-1L,Tier-2,700-749,True
+CUST_000974,36-45,Salaried,>1L,Tier-2,700-749,True
+CUST_000975,36-45,Self-Employed,25K-50K,Tier-2,<650,True
+CUST_000976,26-35,Salaried,25K-50K,Tier-3,700-749,True
+CUST_000977,26-35,Self-Employed,<25K,Tier-2,650-699,True
+CUST_000978,36-45,Salaried,50K-1L,Tier-1,750+,True
+CUST_000979,46-55,Self-Employed,<25K,Tier-1,700-749,True
+CUST_000980,26-35,Self-Employed,50K-1L,Tier-1,700-749,True
+CUST_000981,26-35,Self-Employed,>1L,Tier-2,750+,True
+CUST_000982,21-25,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000983,26-35,Self-Employed,25K-50K,Tier-3,700-749,True
+CUST_000984,26-35,Self-Employed,>1L,Tier-2,700-749,True
+CUST_000985,26-35,Small Merchant,<25K,Tier-2,700-749,True
+CUST_000986,26-35,Self-Employed,25K-50K,Tier-2,<650,True
+CUST_000987,21-25,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000988,46-55,Self-Employed,<25K,Tier-3,650-699,True
+CUST_000989,36-45,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000990,26-35,Self-Employed,25K-50K,Tier-2,750+,True
+CUST_000991,21-25,Salaried,50K-1L,Tier-1,750+,True
+CUST_000992,36-45,Small Merchant,25K-50K,Tier-3,<650,True
+CUST_000993,26-35,Salaried,50K-1L,Tier-2,750+,True
+CUST_000994,36-45,Self-Employed,<25K,Tier-2,700-749,True
+CUST_000995,46-55,Salaried,25K-50K,Tier-1,700-749,True
+CUST_000996,21-25,Salaried,25K-50K,Tier-1,650-699,True
+CUST_000997,36-45,Salaried,25K-50K,Tier-2,750+,True
+CUST_000998,36-45,Salaried,50K-1L,Tier-2,NTC,True
+CUST_000999,26-35,Self-Employed,>1L,Tier-3,650-699,True
+CUST_001000,36-45,Salaried,25K-50K,Tier-3,700-749,True
