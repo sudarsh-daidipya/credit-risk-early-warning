@@ -1,6 +1,6 @@
 {
   "model_version": "PD_BASELINE_LR_v1.0_SYNTH",
-  "trained_at_utc": "2026-12-19T04:58:09.869178+00:00",
+  "trained_at_utc": "2026-12-19T05:00:06.310342+00:00",
   "is_synthetic_data": true,
   "disclaimer": "Trained on 100% synthetic data for architectural demonstration only; requires formal Model Risk validation before production use.",
   "train_rows": 838,
