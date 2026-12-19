@@ -1,0 +1,169 @@
+{
+  "evaluated_at_utc": "2026-12-19T13:38:21.063071+00:00",
+  "score_date": "2026-12-18",
+  "model_version": "PD_BASELINE_LR_v1.0_SYNTH",
+  "registered_artifacts": [
+    "PD_BASELINE_LR_v1.0_SYNTH.joblib"
+  ],
+  "dataset_type": "SYNTHETIC_ONLY_NON_PRODUCTION",
+  "eligible_scored_accounts": 13,
+  "base_30d_bad_rate": 0.4615,
+  "metrics": {
+    "roc_auc": 0.5714,
+    "pr_auc": 0.6927,
+    "ks_statistic": 0.3571,
+    "brier_score": 0.5207
+  },
+  "decile_lift": [
+    {
+      "decile": 1,
+      "accounts": 2,
+      "bad_rate": 0.5,
+      "avg_pd": 0.7584,
+      "lift": 1.083
+    },
+    {
+      "decile": 2,
+      "accounts": 1,
+      "bad_rate": 0.0,
+      "avg_pd": 0.9402,
+      "lift": 0.0
+    },
+    {
+      "decile": 3,
+      "accounts": 1,
+      "bad_rate": 1.0,
+      "avg_pd": 0.9468,
+      "lift": 2.167
+    },
+    {
+      "decile": 4,
+      "accounts": 1,
+      "bad_rate": 1.0,
+      "avg_pd": 0.9677,
+      "lift": 2.167
+    },
+    {
+      "decile": 5,
+      "accounts": 2,
+      "bad_rate": 0.0,
+      "avg_pd": 0.9752,
+      "lift": 0.0
+    },
+    {
+      "decile": 6,
+      "accounts": 1,
+      "bad_rate": 0.0,
+      "avg_pd": 0.9843,
+      "lift": 0.0
+    },
+    {
+      "decile": 7,
+      "accounts": 1,
+      "bad_rate": 0.0,
+      "avg_pd": 0.9845,
+      "lift": 0.0
+    },
+    {
+      "decile": 8,
+      "accounts": 1,
+      "bad_rate": 1.0,
+      "avg_pd": 0.9857,
+      "lift": 2.167
+    },
+    {
+      "decile": 9,
+      "accounts": 1,
+      "bad_rate": 0.0,
+      "avg_pd": 0.9889,
+      "lift": 0.0
+    },
+    {
+      "decile": 10,
+      "accounts": 2,
+      "bad_rate": 1.0,
+      "avg_pd": 0.9962,
+      "lift": 2.167
+    }
+  ],
+  "segment_fairness": {
+    "product_code": [
+      {
+        "product_code": "CD_INS",
+        "count": 2,
+        "actual_bad_rate": 0.5,
+        "mean_pred_pd": 0.9434
+      },
+      {
+        "product_code": "PL_STD",
+        "count": 4,
+        "actual_bad_rate": 0.5,
+        "mean_pred_pd": 0.8717
+      },
+      {
+        "product_code": "SBL_WC",
+        "count": 7,
+        "actual_bad_rate": 0.4286,
+        "mean_pred_pd": 0.9834
+      }
+    ],
+    "region": [
+      {
+        "region": "East",
+        "count": 2,
+        "actual_bad_rate": 0.5,
+        "mean_pred_pd": 0.984
+      },
+      {
+        "region": "North",
+        "count": 2,
+        "actual_bad_rate": 0.5,
+        "mean_pred_pd": 0.9679
+      },
+      {
+        "region": "South",
+        "count": 4,
+        "actual_bad_rate": 0.75,
+        "mean_pred_pd": 0.8762
+      },
+      {
+        "region": "West",
+        "count": 5,
+        "actual_bad_rate": 0.2,
+        "mean_pred_pd": 0.9699
+      }
+    ],
+    "age_band": [
+      {
+        "age_band": "21-25",
+        "count": 2,
+        "actual_bad_rate": 0.0,
+        "mean_pred_pd": 0.9622
+      },
+      {
+        "age_band": "26-35",
+        "count": 6,
+        "actual_bad_rate": 0.5,
+        "mean_pred_pd": 0.9053
+      },
+      {
+        "age_band": "36-45",
+        "count": 2,
+        "actual_bad_rate": 0.5,
+        "mean_pred_pd": 0.9678
+      },
+      {
+        "age_band": "46-55",
+        "count": 2,
+        "actual_bad_rate": 0.5,
+        "mean_pred_pd": 0.9851
+      },
+      {
+        "age_band": "56+",
+        "count": 1,
+        "actual_bad_rate": 1.0,
+        "mean_pred_pd": 0.9957
+      }
+    ]
+  }
+}
