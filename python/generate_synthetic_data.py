@@ -2,13 +2,13 @@
 File: python/generate_synthetic_data.py
 Project: CR-EWIS (Credit Risk, Loan Portfolio & Early Warning Intelligence System)
 Purpose: Generate realistic, 100% synthetic & tokenised Indian retail loan portfolio data
-         and load directly into PostgreSQL 19 (`crewis_db`).
+         (calibrated to realistic NBFC PAR 30/90 benchmarks) and load into PostgreSQL 19.
 Compliance: Strict Data Minimisation (pseudonymous tokens only; zero real PII; adult 21+ bands).
 """
 
 import os
 import random
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -108,8 +108,8 @@ def generate_loans_and_history(customers_df: pd.DataFrame, branches_df: pd.DataF
     txn_counter = 1
     act_counter = 1
 
-    # Risk propensity lookup by bureau band
-    risk_map = {"<650": 0.34, "650-699": 0.22, "NTC": 0.20, "700-749": 0.11, "750+": 0.05}
+    # Calibrated retail NBFC monthly instalment slip propensity by bureau band
+    risk_map = {"<650": 0.045, "650-699": 0.025, "NTC": 0.022, "700-749": 0.010, "750+": 0.004}
 
     for _, cust in customers_df.iterrows():
         n_loans = random.choices([1, 2], weights=[78, 22])[0]
@@ -143,7 +143,7 @@ def generate_loans_and_history(customers_df: pd.DataFrame, branches_df: pd.DataF
             r_monthly = (rate / 100.0) / 12.0
             emi = round(amount * r_monthly * ((1 + r_monthly) ** tenor) / (((1 + r_monthly) ** tenor) - 1), 2)
             maturity_date = orig_date + timedelta(days=30 * tenor)
-            is_restructured = random.random() < (base_risk * 0.15)
+            is_restructured = random.random() < (base_risk * 0.35)
 
             loans.append({
                 "loan_id": loan_id,
@@ -185,8 +185,8 @@ def generate_loans_and_history(customers_df: pd.DataFrame, branches_df: pd.DataF
                     })
                     continue
 
-                # Past due instalment behaviour
-                eff_risk = min(0.85, base_risk + (0.18 * missed_streak))
+                # Past due instalment behaviour (roll-forward propensity if already behind)
+                eff_risk = min(0.65, base_risk + (0.28 * missed_streak))
                 roll = random.random()
 
                 if roll > eff_risk:
@@ -344,7 +344,7 @@ def load_to_postgres(branches_df, products_df, agents_df, customers_df,
             # Log ETL batch start
             cur.execute("""
                 INSERT INTO audit.etl_batch_log (batch_id, source_system, batch_date, status, notes)
-                VALUES (%s, 'SYNTHETIC_GEN', %s, 'RUNNING', 'Synthetic portfolio baseline generation')
+                VALUES (%s, 'SYNTHETIC_GEN', %s, 'RUNNING', 'Calibrated synthetic portfolio generation')
                 ON CONFLICT (batch_id) DO UPDATE SET started_at = NOW(), status = 'RUNNING';
             """, (BATCH_ID, AS_OF_DATE))
 
@@ -503,7 +503,7 @@ def load_to_postgres(branches_df, products_df, agents_df, customers_df,
 
 
 def main():
-    print("Generating synthetic Indian retail loan portfolio...")
+    print("Generating calibrated synthetic Indian retail loan portfolio...")
     branches_df, products_df, agents_df = build_master_dimensions()
     customers_df = generate_customers(1000)
     loans_df, schedules_df, payments_df, activities_df, snapshots_df = generate_loans_and_history(
@@ -526,7 +526,7 @@ def main():
     print(f"  Activities: {len(activities_df):,}")
     print(f"  Snapshots : {len(snapshots_df):,}")
 
-    print("Loading datasets into PostgreSQL 19 (crewis_db)...")
+    print("Loading calibrated datasets into PostgreSQL 19 (crewis_db)...")
     load_to_postgres(
         branches_df, products_df, agents_df, customers_df,
         loans_df, schedules_df, payments_df, activities_df, snapshots_df

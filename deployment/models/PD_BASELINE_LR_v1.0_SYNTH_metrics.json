@@ -1,22 +1,22 @@
 {
   "model_version": "PD_BASELINE_LR_v1.0_SYNTH",
-  "trained_at_utc": "2026-12-19T04:40:58.537814+00:00",
+  "trained_at_utc": "2026-12-19T04:58:09.869178+00:00",
   "is_synthetic_data": true,
   "disclaimer": "Trained on 100% synthetic data for architectural demonstration only; requires formal Model Risk validation before production use.",
-  "train_rows": 362,
-  "test_rows": 91,
-  "positive_rate_test": 0.0989,
+  "train_rows": 838,
+  "test_rows": 210,
+  "positive_rate_test": 0.0143,
   "baseline_logistic_regression": {
     "roc_auc": 1.0,
     "pr_auc": 1.0,
-    "brier_score": 0.003,
+    "brier_score": 0.0055,
     "ks_statistic": 1.0
   },
   "challenger_gbdt": {
-    "roc_auc": 1.0,
-    "pr_auc": 1.0,
-    "brier_score": 0.0,
-    "ks_statistic": 1.0
+    "roc_auc": 0.9919,
+    "pr_auc": 0.7917,
+    "brier_score": 0.0067,
+    "ks_statistic": 0.9758
   },
   "features": {
     "numeric": [
