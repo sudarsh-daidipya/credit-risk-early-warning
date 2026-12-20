@@ -25,7 +25,7 @@ def _assign_dpd_bucket(dpd: int) -> str:
 
 def _assign_risk_band(prob: float | None) -> str:
     if prob is None or pd.isna(prob):
-        return "EXCLUDED (30+ DPD)"
+        return "Not Scored"
     if prob >= 0.45:
         return "Critical Risk"
     if prob >= 0.25:
