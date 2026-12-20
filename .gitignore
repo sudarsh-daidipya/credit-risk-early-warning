@@ -26,3 +26,4 @@ data/processed/*
 Thumbs.db
 .vscode/
 .idea/
+.streamlit/secrets.toml
