@@ -142,6 +142,31 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
                 margin-bottom: 14px;
                 font-size: 0.88rem;
             }}
+            .high-risk-callout {{
+                animation: fadeSlideUp 0.45s ease-out;
+                background: linear-gradient(135deg, rgba(127, 29, 29, 0.52), rgba(30, 41, 59, 0.85));
+                backdrop-filter: blur(14px);
+                border: 1px solid rgba(248, 113, 113, 0.48);
+                border-left: 5px solid #EF4444;
+                border-radius: 12px;
+                padding: 14px 18px;
+                margin-top: 14px;
+                margin-bottom: 10px;
+                box-shadow: 0 8px 24px rgba(185, 28, 28, 0.18);
+            }}
+            .high-risk-title {{
+                color: #FCA5A5 !important;
+                font-size: 0.84rem;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+                margin-bottom: 6px;
+            }}
+            .high-risk-body {{
+                color: #F8FAFC !important;
+                font-size: 0.95rem;
+                line-height: 1.5;
+            }}
             .cookie-banner {{
                 background: rgba(30, 41, 59, 0.88);
                 backdrop-filter: blur(14px);
@@ -207,14 +232,20 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
                 color: #F8FAFC !important;
             }}
             .footer-box {{
-                background: rgba(15, 23, 42, 0.85);
+                background: rgba(15, 23, 42, 0.88);
                 backdrop-filter: blur(12px);
-                border: 1px solid rgba(148, 163, 184, 0.25);
-                border-radius: 10px;
+                border: 1px solid rgba(148, 163, 184, 0.28);
+                border-radius: 12px;
                 margin-top: 28px;
-                padding: 12px 16px;
-                color: #CBD5E1 !important;
-                font-size: 0.83rem;
+                padding: 16px 20px;
+                color: #E2E8F0 !important;
+                font-size: 0.85rem;
+                line-height: 1.6;
+            }}
+            .footer-sub {{
+                color: #94A3B8 !important;
+                font-size: 0.82rem;
+                margin-top: 4px;
             }}
         </style>
         """
@@ -302,6 +333,28 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
                 margin-bottom: 14px;
                 font-size: 0.88rem;
             }}
+            .high-risk-callout {{
+                background: rgba(254, 242, 242, 0.94);
+                border: 1px solid rgba(239, 68, 68, 0.45);
+                border-left: 5px solid #DC2626;
+                border-radius: 12px;
+                padding: 14px 18px;
+                margin-top: 14px;
+                margin-bottom: 10px;
+            }}
+            .high-risk-title {{
+                color: #991B1B !important;
+                font-size: 0.84rem;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+                margin-bottom: 6px;
+            }}
+            .high-risk-body {{
+                color: #0F172A !important;
+                font-size: 0.95rem;
+                line-height: 1.5;
+            }}
             .cookie-banner {{
                 background: rgba(255, 255, 255, 0.92);
                 border: 1px solid rgba(148, 163, 184, 0.55);
@@ -352,13 +405,19 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
                 color: #0F172A !important;
             }}
             .footer-box {{
-                background: rgba(255, 255, 255, 0.86);
+                background: rgba(255, 255, 255, 0.90);
                 border: 1px solid rgba(203, 213, 225, 0.85);
-                border-radius: 10px;
+                border-radius: 12px;
                 margin-top: 28px;
-                padding: 12px 16px;
+                padding: 16px 20px;
+                color: #0F172A !important;
+                font-size: 0.85rem;
+                line-height: 1.6;
+            }}
+            .footer-sub {{
                 color: #334155 !important;
-                font-size: 0.83rem;
+                font-size: 0.82rem;
+                margin-top: 4px;
             }}
         </style>
         """
@@ -366,11 +425,39 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
 
 
 def format_inr(amount: float, unit_pref: str) -> str:
+    val = float(amount)
     if unit_pref == "Crores (₹ Cr)":
-        return f"₹{amount / 1e7:.2f} Cr"
+        return f"₹{val / 1e7:.2f} Cr"
     if unit_pref == "Lakhs (₹ L)":
-        return f"₹{amount / 1e5:.2f} L"
-    return f"₹{amount:,.0f}"
+        return f"₹{val / 1e5:.2f} L"
+    return f"₹{val:,.0f}"
+
+
+def build_explainability_text(row: pd.Series) -> str:
+    """Produces a clear human-readable reason string explaining why an EWS alert fired."""
+    dpd_val = int(float(row.get("dpd", 0) or 0))
+    ovd_val = float(row.get("overdue_amount", 0) or 0.0)
+    pos_val = float(row.get("outstanding_principal", 0) or 0.0)
+    rule = str(row.get("rule_id", "")).strip()
+    raw_reason = str(row.get("reason_summary", "")).strip()
+    risk_band = str(row.get("risk_band", "N/A")).strip()
+
+    threshold_note = ""
+    if dpd_val >= 90:
+        threshold_note = f"DPD = {dpd_val} days (>=90 NPA threshold)"
+    elif dpd_val >= 60:
+        threshold_note = f"DPD = {dpd_val} days (>60 SMA-2 threshold)"
+    elif dpd_val >= 30:
+        threshold_note = f"DPD = {dpd_val} days (>=30 SMA-1 threshold)"
+    elif dpd_val > 0:
+        threshold_note = f"DPD = {dpd_val} days (Early SMA-0 delinquency)"
+    else:
+        threshold_note = "DPD = 0 days (Behavioral / Pre-delinquency signal)"
+
+    return (
+        f"[{rule}] {raw_reason} | {threshold_note}, "
+        f"Overdue = ₹{ovd_val:,.0f}, POS = ₹{pos_val:,.0f}, PD Band = {risk_band}"
+    )
 
 
 @st.cache_data(ttl=60)
@@ -510,33 +597,79 @@ def build_dataframes_from_csv(up_df: pd.DataFrame):
 
 
 def update_alert_disposition(alert_id: str, old_status: str, new_status: str, reviewer: str, notes: str):
-    if get_active_source() != "SYNTHETIC":
-        st.warning("Write-back disposition is disabled in Read-Only Client DB / CSV Upload modes.")
-        return
+    """Persists disposition in PostgreSQL for SYNTHETIC mode, or in volatile session RAM for CSV_UPLOAD / CLIENT_DB."""
+    if get_active_source() == "SYNTHETIC":
+        with psycopg.connect(get_active_dsn()) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    UPDATE mart.fact_ews_alert
+                    SET disposition_status = %s,
+                        assigned_reviewer = %s,
+                        reviewed_at = NOW(),
+                        reviewer_notes = %s
+                    WHERE alert_id = %s;
+                    """,
+                    (new_status, reviewer, notes, alert_id),
+                )
+                cur.execute(
+                    """
+                    INSERT INTO audit.ews_disposition_history (
+                        alert_id, old_status, new_status, changed_by, change_reason
+                    ) VALUES (%s, %s, %s, %s, %s);
+                    """,
+                    (alert_id, old_status, new_status, reviewer, notes),
+                )
+            conn.commit()
+        st.cache_data.clear()
+        return "DATABASE"
 
-    with psycopg.connect(get_active_dsn()) as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                UPDATE mart.fact_ews_alert
-                SET disposition_status = %s,
-                    assigned_reviewer = %s,
-                    reviewed_at = NOW(),
-                    reviewer_notes = %s
-                WHERE alert_id = %s;
-                """,
-                (new_status, reviewer, notes, alert_id),
-            )
-            cur.execute(
-                """
-                INSERT INTO audit.ews_disposition_history (
-                    alert_id, old_status, new_status, changed_by, change_reason
-                ) VALUES (%s, %s, %s, %s, %s);
-                """,
-                (alert_id, old_status, new_status, reviewer, notes),
-            )
-        conn.commit()
-    st.cache_data.clear()
+    # Ephemeral In-Memory Session Audit Log (zero disk/DB writes)
+    overrides = st.session_state.setdefault("session_alert_overrides", {})
+    overrides[alert_id] = {
+        "disposition_status": new_status,
+        "assigned_reviewer": reviewer,
+        "reviewer_notes": notes,
+        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+    }
+    audit_log = st.session_state.setdefault("session_audit_log", [])
+    audit_log.insert(
+        0,
+        {
+            "timestamp_utc": overrides[alert_id]["updated_at"],
+            "alert_id": alert_id,
+            "old_status": old_status,
+            "new_status": new_status,
+            "reviewer": reviewer,
+            "remarks": notes,
+            "storage": "Volatile Session RAM",
+        },
+    )
+    return "SESSION_RAM"
+
+
+def apply_session_alert_overrides(df: pd.DataFrame) -> pd.DataFrame:
+    """Applies in-memory session disposition updates and adds Trigger Reason / Explainability."""
+    out = df.copy()
+    if out.empty:
+        out["reviewer_notes"] = pd.Series(dtype="str")
+        out["Trigger Reason / Explainability"] = pd.Series(dtype="str")
+        return out
+
+    if "reviewer_notes" not in out.columns:
+        out["reviewer_notes"] = ""
+
+    overrides = st.session_state.get("session_alert_overrides", {})
+    if overrides:
+        for aid, info in overrides.items():
+            mask = out["alert_id"] == aid
+            if mask.any():
+                out.loc[mask, "disposition_status"] = info["disposition_status"]
+                out.loc[mask, "assigned_reviewer"] = info["assigned_reviewer"]
+                out.loc[mask, "reviewer_notes"] = info["reviewer_notes"]
+
+    out["Trigger Reason / Explainability"] = out.apply(build_explainability_text, axis=1)
+    return out
 
 
 if "cookie_choice" not in st.session_state:
@@ -618,8 +751,8 @@ if not st.session_state.adult_21_verified:
                 <div class="gate-text">
                     <ul>
                         <li><strong>Minimum Age Requirement (21+):</strong> Under Indian retail lending and NBFC underwriting norms, this workspace and its borrower cohorts are strictly restricted to <strong>authorised users aged 21 years and above</strong>.</li>
-                        <li><strong>Synthetic & Decision-Support Notice:</strong> All borrower tokens, loan balances, and 30-day forward PD scores are <strong>100% synthetic demonstration records</strong> and do not constitute automated credit approval or RBI RFA classification.</li>
-                        <li><strong>Data Privacy & Ephemeral Storage:</strong> Strictly necessary session storage is active; custom database credentials and CSV uploads stay in browser RAM only.</li>
+                        <li><strong>Decision-Support Only:</strong> CR-EWIS is an analytical decision-support tool. All Early Warning Signals (<code>EWS-001</code> to <code>EWS-008</code>) and 30-Day Forward PD scores require mandatory human analyst review before initiating any customer outreach or collections action.</li>
+                        <li><strong>Zero Disk Persistence:</strong> Uploaded CSV/XLSX files are processed strictly in volatile session RAM and zero client PII/loan records are persisted to server disk.</li>
                     </ul>
                 </div>
             </div>
@@ -656,9 +789,9 @@ elif active_source == "CSV_UPLOAD" and "uploaded_portfolio_df" in st.session_sta
     st.markdown(
         f"""
         <div class="client-banner" role="note" aria-label="Uploaded Portfolio Notice">
-            <strong>Active Uploaded Portfolio (In-Memory Session):</strong>
+            <strong>Active Uploaded Portfolio (Volatile Session RAM):</strong>
             <code>{st.session_state.get('uploaded_file_name', 'Uploaded File')}</code> |
-            Scored locally in session RAM; zero data persisted to server disk.
+            Processed strictly in browser session RAM; zero client records persisted to server disk.
         </div>
         """,
         unsafe_allow_html=True,
@@ -678,19 +811,23 @@ else:
 
 try:
     if active_source == "CSV_UPLOAD" and "uploaded_portfolio_df" in st.session_state:
-        kpi_df, bucket_df, alerts_df, scores_df, dq_df = build_dataframes_from_csv(
+        kpi_df, bucket_df, raw_alerts_df, scores_df, dq_df = build_dataframes_from_csv(
             st.session_state["uploaded_portfolio_df"]
         )
     else:
-        kpi_df, bucket_df, alerts_df, scores_df, dq_df = load_sql_dashboard_data(get_active_dsn())
+        kpi_df, bucket_df, raw_alerts_df, scores_df, dq_df = load_sql_dashboard_data(get_active_dsn())
 except Exception as exc:
     st.error(f"Data source error: {exc}. Verify PostgreSQL connection or switch to Synthetic Demo in the sidebar.")
     st.stop()
 
+alerts_df = apply_session_alert_overrides(raw_alerts_df)
 latest_date = kpi_df["snapshot_date"].max()
 latest_kpi = kpi_df[kpi_df["snapshot_date"] == latest_date]
 chart_template = "plotly_dark" if dark_glass else "plotly_white"
 
+# ===========================================================================
+# PAGE 01: EXECUTIVE PORTFOLIO
+# ===========================================================================
 if page == "01 Executive Portfolio":
     st.subheader(f"Executive Portfolio Overview (As-Of: {latest_date})")
 
@@ -703,12 +840,17 @@ if page == "01 Executive Portfolio":
 
     filt = latest_kpi.copy()
     b_filt = bucket_df[bucket_df["snapshot_date"] == latest_date].copy()
+    a_filt = alerts_df.copy()
     if sel_region != "All":
         filt = filt[filt["region"] == sel_region]
         b_filt = b_filt[b_filt["region"] == sel_region]
+        if not a_filt.empty:
+            a_filt = a_filt[a_filt["region"] == sel_region]
     if sel_product != "All":
         filt = filt[filt["product_family"] == sel_product]
         b_filt = b_filt[b_filt["product_family"] == sel_product]
+        if not a_filt.empty:
+            a_filt = a_filt[a_filt["product_family"] == sel_product]
 
     tot_accounts = int(filt["total_accounts"].sum())
     tot_principal = float(filt["total_outstanding_principal"].sum())
@@ -718,8 +860,16 @@ if page == "01 Executive Portfolio":
     par30_pct = (par30_exp / tot_principal * 100) if tot_principal > 0 else 0.0
     par90_pct = (par90_exp / tot_principal * 100) if tot_principal > 0 else 0.0
 
+    # High-Severity EWS Exposure + 90+ DPD (NPA) Exposure Callout Metrics
+    high_sev_df = a_filt[a_filt["severity"] == "High"] if not a_filt.empty else pd.DataFrame()
+    high_ews_exp = float(high_sev_df["outstanding_principal"].astype(float).sum()) if not high_sev_df.empty else 0.0
+    high_ews_cnt = int(len(high_sev_df))
+    npa_accounts = int(b_filt[b_filt["dpd_bucket"] == "90+ DPD (NPA)"]["account_count"].sum()) if not b_filt.empty else 0
+
     pos_disp = format_inr(tot_principal, "Crores (₹ Cr)" if currency_unit == "Auto (Cr / Lakhs)" else currency_unit)
     ovd_disp = format_inr(tot_overdue, "Lakhs (₹ L)" if currency_unit == "Auto (Cr / Lakhs)" else currency_unit)
+    high_ews_disp = format_inr(high_ews_exp, "Lakhs (₹ L)" if currency_unit == "Auto (Cr / Lakhs)" else currency_unit)
+    npa_exp_disp = format_inr(par90_exp, "Lakhs (₹ L)" if currency_unit == "Auto (Cr / Lakhs)" else currency_unit)
 
     k1, k2, k3, k4, k5 = st.columns(5)
     k1.markdown(f'<div class="kpi-card"><div class="kpi-label">Total Loans</div><div class="kpi-value">{tot_accounts:,}</div></div>', unsafe_allow_html=True)
@@ -727,6 +877,21 @@ if page == "01 Executive Portfolio":
     k3.markdown(f'<div class="kpi-card kpi-card-warn"><div class="kpi-label">Total Overdue</div><div class="kpi-value">{ovd_disp}</div></div>', unsafe_allow_html=True)
     k4.markdown(f'<div class="kpi-card kpi-card-warn"><div class="kpi-label">PAR 30+ Ratio</div><div class="kpi-value">{par30_pct:.2f}%</div></div>', unsafe_allow_html=True)
     k5.markdown(f'<div class="kpi-card kpi-card-danger"><div class="kpi-label">PAR 90+ Ratio</div><div class="kpi-value">{par90_pct:.2f}%</div></div>', unsafe_allow_html=True)
+
+    # Prominent High-Risk Exposure Callout Card
+    st.markdown(
+        f"""
+        <div class="high-risk-callout" role="region" aria-label="High-Risk Exposure Executive Callout">
+            <div class="high-risk-title">🚨 High-Risk & Severe Delinquency Exposure Callout</div>
+            <div class="high-risk-body">
+                <strong>High-Severity EWS Alerts Exposure:</strong> {high_ews_disp} across <strong>{high_ews_cnt:,}</strong> flagged accounts
+                &nbsp;|&nbsp;
+                <strong>90+ DPD (NPA) Bucket Exposure:</strong> {npa_exp_disp} across <strong>{npa_accounts:,}</strong> NPA accounts ({par90_pct:.2f}% of POS)
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     bucket_summary = (
         b_filt.groupby(["bucket_sort_order", "dpd_bucket"], as_index=False)
@@ -786,56 +951,102 @@ if page == "01 Executive Portfolio":
                 st.bar_chart(chart_r.groupby("region")["PAR30_Lakhs"].sum(), color="#F59E0B")
         st.dataframe(prod_reg, use_container_width=True, hide_index=True)
 
+# ===========================================================================
+# PAGE 02: EARLY WARNING WORKBENCH
+# ===========================================================================
 elif page == "02 Early Warning Workbench":
     st.subheader("Early Warning Signal (EWS) Investigation Workbench")
-    st.caption("Rule-based alerts (`EWS-001` to `EWS-008`) — human analyst review required before any collections action.")
+    st.caption("Rule-based alerts (`EWS-001` to `EWS-008`) — mandatory human analyst review required before any customer outreach or collections action.")
 
     c1, c2 = st.columns(2)
     sev_filter = c1.multiselect("Filter Severity", ["High", "Medium", "Low", "Data-Quality-Hold"], default=["High", "Medium"])
-    status_filter = c2.multiselect("Filter Status", ["OPEN", "IN_REVIEW", "ACTIONED", "FALSE_POSITIVE", "CLOSED"], default=["OPEN", "IN_REVIEW"])
+    status_filter = c2.multiselect(
+        "Filter Status",
+        ["OPEN", "IN_REVIEW", "RESOLVED", "ESCALATED", "ACTIONED", "FALSE_POSITIVE", "CLOSED"],
+        default=["OPEN", "IN_REVIEW", "ESCALATED"],
+    )
 
     sub_alerts = alerts_df.copy()
-    if sev_filter:
+    if sev_filter and not sub_alerts.empty:
         sub_alerts = sub_alerts[sub_alerts["severity"].isin(sev_filter)]
-    if status_filter:
+    if status_filter and not sub_alerts.empty:
         sub_alerts = sub_alerts[sub_alerts["disposition_status"].isin(status_filter)]
+
+    # Prioritise Trigger Reason / Explainability near front of display table
+    if not sub_alerts.empty:
+        front_cols = [
+            "alert_id",
+            "loan_id",
+            "severity",
+            "disposition_status",
+            "Trigger Reason / Explainability",
+            "dpd",
+            "outstanding_principal",
+            "overdue_amount",
+            "assigned_reviewer",
+            "reviewer_notes",
+        ]
+        other_cols = [c for c in sub_alerts.columns if c not in front_cols]
+        sub_alerts = sub_alerts[front_cols + other_cols]
 
     m1, m2 = st.columns([3, 1])
     m1.write(f"Showing **{len(sub_alerts):,}** alerts matching filters:")
     m2.download_button(
         "Download Alerts CSV",
         data=sub_alerts.to_csv(index=False).encode("utf-8"),
-        file_name="crewis_ews_alerts.csv",
+        file_name="crewis_ews_alerts_with_dispositions.csv",
         mime="text/csv",
     )
     st.dataframe(sub_alerts, use_container_width=True, hide_index=True)
 
     st.subheader("Log Alert Disposition (Audit Trail)")
-    if active_source != "SYNTHETIC":
-        st.info("Audit write-back is locked because the active data source is Read-Only (`CLIENT_DB` or `CSV_UPLOAD`).")
-    elif not sub_alerts.empty:
+    if active_source == "SYNTHETIC":
+        st.caption("Storage Mode: Persistent PostgreSQL Audit Log (`audit.ews_disposition_history`).")
+    else:
+        st.info("Read-Only Database Safety Active: External DB write-back is locked. Dispositions are recorded in the **In-Memory Session Audit Log** (volatile RAM) and included in your CSV export.")
+
+    if not sub_alerts.empty:
         with st.form("disposition_form"):
             sel_alert = st.selectbox("Select Alert ID", sub_alerts["alert_id"].tolist())
             curr_row = sub_alerts[sub_alerts["alert_id"] == sel_alert].iloc[0]
-            new_disp = st.selectbox("New Disposition Status", ["IN_REVIEW", "ACTIONED", "FALSE_POSITIVE", "CLOSED"])
+            st.caption(f"Selected Alert Explainability: {curr_row['Trigger Reason / Explainability']}")
+
+            new_disp = st.selectbox(
+                "New Disposition Status",
+                ["IN_REVIEW", "RESOLVED", "ESCALATED", "FALSE_POSITIVE"],
+            )
             reviewer_name = st.text_input("Analyst / Reviewer ID", value="Risk_Analyst_01")
-            review_note = st.text_area("Investigation Notes (Mandatory for Audit)", placeholder="Document call outcome, schedule check, or false-positive reason...")
+            review_note = st.text_area(
+                "Analyst Remarks (Mandatory for Audit)",
+                placeholder="Document borrower verification, repayment promise, or escalation rationale...",
+            )
             submitted = st.form_submit_button("Save Disposition to Audit Log")
 
             if submitted:
                 if not review_note.strip():
-                    st.error("Please enter investigation notes before saving.")
+                    st.error("Please enter analyst remarks before saving.")
                 else:
-                    update_alert_disposition(
+                    target = update_alert_disposition(
                         sel_alert,
                         curr_row["disposition_status"],
                         new_disp,
                         reviewer_name.strip(),
                         review_note.strip(),
                     )
-                    st.success(f"Alert {sel_alert} updated to {new_disp} and logged in audit.ews_disposition_history.")
+                    if target == "DATABASE":
+                        st.success(f"Alert {sel_alert} updated to {new_disp} in PostgreSQL audit log.")
+                    else:
+                        st.success(f"Alert {sel_alert} updated to {new_disp} in In-Memory Session Audit Log (ready for CSV download).")
                     st.rerun()
 
+    session_logs = st.session_state.get("session_audit_log", [])
+    if session_logs:
+        st.markdown('<div class="glass-section"><strong>In-Memory Session Audit Log (Volatile RAM — Current Session)</strong></div>', unsafe_allow_html=True)
+        st.dataframe(pd.DataFrame(session_logs), use_container_width=True, hide_index=True)
+
+# ===========================================================================
+# PAGE 03: PREDICTIVE PD SCORES
+# ===========================================================================
 elif page == "03 Predictive PD Scores":
     st.subheader("Predictive Repayment Risk Scores (30-Day Forward 30+ DPD)")
     st.caption("Model Version: `PD_BASELINE_LR_v1.0` | Eligible cohort: Active loans currently `<30 DPD`.")
@@ -868,42 +1079,52 @@ elif page == "03 Predictive PD Scores":
     )
     st.dataframe(scores_df.head(200), use_container_width=True, hide_index=True)
 
+# ===========================================================================
+# PAGE 04: DATA QUALITY & GOVERNANCE
+# ===========================================================================
 elif page == "04 Data Quality & Governance":
     st.subheader("Data Quality & Source-to-Mart Reconciliation")
     st.caption("Automated checks from `audit.dq_check_log` — critical failures block dashboard certification.")
     st.dataframe(dq_df, use_container_width=True, hide_index=True)
 
+# ===========================================================================
+# PAGE 05: PRIVACY, LEGAL & DATA RIGHTS
+# ===========================================================================
 elif page == "05 Privacy, Legal & Data Rights":
-    st.subheader("Privacy, Compliance & Data Governance Disclosures")
+    st.subheader("Privacy, Legal & Data Governance Disclosures")
 
     tab1, tab2, tab3, tab4 = st.tabs([
+        "Terms & Conditions & Disclaimer",
         "Privacy & Cookie Policy",
-        "Terms & Refund Policy",
         "Data Deletion & Email Opt-Out",
         "19-Point Compliance Register",
     ])
 
     with tab1:
-        st.subheader("Privacy Policy (Controls #1 & #6)")
-        st.write(
-            "- **Data Minimisation:** CR-EWIS ingests only pseudonymous loan and behavioural attributes (`customer_token`, `loan_id`). Direct PII (names, Aadhaar, PAN, phone numbers) is excluded.\n"
-            "- **Ephemeral Client Connections:** Custom PostgreSQL credentials and uploaded CSV/Excel files remain strictly in browser session RAM and are never written to disk.\n"
-            "- **Purpose Limitation:** Data is processed strictly for credit risk monitoring, early-warning triage, and collections prioritisation."
-        )
-        st.subheader("Cookie & Storage Policy (Controls #4 & #5)")
-        st.write("Only essential session state variables are stored locally to preserve filter selections and consent status. No third-party advertising cookies or unvetted external SDKs are loaded (Control #7).")
-
-    with tab2:
-        st.subheader("Terms & Conditions (Controls #2, #8, #10, #11)")
-        st.write(
-            "- **Decision-Support Boundary:** Outputs are advisory indicators requiring human review. CR-EWIS does not make automated lending or regulatory fraud decisions.\n"
-            "- **No Dark Patterns or Unsupported Claims:** No guaranteed NPA reduction or regulatory certification is claimed."
+        st.subheader("Terms & Conditions & Banking Disclaimers (Controls #2, #8, #10, #11)")
+        st.markdown(
+            """
+            1. **Decision-Support Only:** CR-EWIS is an analytical decision-support tool. All Early Warning Signals (`EWS-001` to `EWS-008`) and 30-Day Forward Probability of Default (PD) scores require **mandatory human analyst review** before initiating any customer outreach, restructuring, or collections action.
+            2. **Data Processing & Zero Disk Persistence:** Uploaded CSV/XLSX files (`CSV_UPLOAD` mode) and custom read-only database credentials (`CLIENT_DB` mode) are processed strictly in **volatile session RAM**. Zero client PII or loan records are persisted to the server disk.
+            3. **Intellectual Property:** © 2026 CR-EWIS Analytics Platform. All Rights Reserved. The platform's rule engine, UI design, SQL validation framework, and scoring pipeline are protected by applicable copyright and intellectual property laws.
+            4. **No Dark Patterns or Unsupported Claims:** No guaranteed NPA reduction, automated credit underwriting decisioning, or regulatory RFA classification is claimed.
+            """
         )
         st.subheader("Commercial & Refund Policy (Controls #3 & #9)")
         st.write(
             "- **Transparent Pricing:** Enterprise pilot engagements follow fixed-scope milestone billing with zero hidden fees.\n"
             "- **Refund Terms:** Discovery assessment fees are refundable prior to data profiling kick-off; milestone deliverables are governed by signed UAT acceptance criteria."
         )
+
+    with tab2:
+        st.subheader("Privacy Policy (Controls #1 & #6)")
+        st.write(
+            "- **Data Minimisation:** CR-EWIS ingests only pseudonymous loan and behavioural attributes (`customer_token`, `loan_id`). Direct PII (names, Aadhaar, PAN, phone numbers) is excluded.\n"
+            "- **Volatile RAM Isolation:** Session uploads and custom database tokens are cleared automatically when the browser session ends or the user clicks Clear/Disconnect.\n"
+            "- **Purpose Limitation:** Data is processed strictly for credit risk monitoring, early-warning triage, and collections prioritisation."
+        )
+        st.subheader("Cookie & Storage Policy (Controls #4 & #5)")
+        st.write("Only essential session state variables are stored locally to preserve filter selections and consent status. No third-party advertising cookies or unvetted external SDKs are loaded (Control #7).")
 
     with tab3:
         st.subheader("Data Deletion Request (Control #19)")
@@ -924,12 +1145,12 @@ elif page == "05 Privacy, Legal & Data Rights":
     with tab4:
         st.subheader("19-Point Compliance Verification Checklist")
         checklist = pd.DataFrame([
-            (1, "Privacy Policy", "Implemented in Tab 1 & docs"),
-            (2, "Terms & Conditions", "Implemented in Tab 2 & README"),
-            (3, "Refund Policy", "Implemented in Tab 2"),
-            (4, "Cookie Policy", "Implemented in Tab 1"),
+            (1, "Privacy Policy", "Implemented in Tab 2 & Footer Drawer"),
+            (2, "Terms & Conditions", "Implemented in Tab 1 & Footer Drawer"),
+            (3, "Refund Policy", "Implemented in Tab 1"),
+            (4, "Cookie Policy", "Implemented in Tab 2"),
             (5, "Cookie Consent Banner", "Active in compact footer & preferences"),
-            (6, "Data Minimisation", "Tokenised schema & ephemeral session RAM only"),
+            (6, "Data Minimisation", "Tokenised schema & volatile session RAM only"),
             (7, "Third-Party SDK Audit", "Local Python/PostgreSQL only; zero external trackers"),
             (8, "No Dark Patterns", "Equal-weight consent options; clear navigation"),
             (9, "No Hidden Fees", "Transparent milestone terms documented"),
@@ -947,7 +1168,7 @@ elif page == "05 Privacy, Legal & Data Rights":
         st.dataframe(checklist, use_container_width=True, hide_index=True)
 
 # ---------------------------------------------------------------------------
-# Compact Footer + Compliance #5/#15
+# Footer, Quick-Access Legal Drawer & Compliance #5/#15
 # ---------------------------------------------------------------------------
 st.markdown(
     """
@@ -955,9 +1176,18 @@ st.markdown(
         <strong>Cookie & Local Storage Notice:</strong> Strictly necessary session storage is active for workspace filters and read-only DB sessions. Adjust anytime in <em>Sidebar → Display & Preferences</em>.
     </div>
     <div class="footer-box" role="contentinfo">
-        <strong>CR-EWIS Analytics Platform</strong> | Maintained by Sudarsh Daidipya (Data & Business Analytics Practice, Navi Mumbai, India) |
-        Governance & Privacy Desk: <code>governance@crewis-demo.local</code> | Release: <strong>v1.1 (Dark Glass UI)</strong>
+        <div><strong>© 2026 CR-EWIS Analytics Platform. All Rights Reserved.</strong></div>
+        <div class="footer-sub">Maintained by Sudarsh Daidipya (Data & Business Analyst, Navi Mumbai, India) | Governance & Privacy Desk: <code>governance@crewis-demo.local</code> | Release: <strong>v1.1 (Dark Glass UI)</strong></div>
     </div>
     """,
     unsafe_allow_html=True,
 )
+
+with st.expander("Terms & Conditions | Privacy Policy | Disclaimer", expanded=False):
+    st.markdown(
+        """
+        - **Decision-Support Only:** CR-EWIS is an analytical decision-support platform. All Early Warning Signals (`EWS-001` to `EWS-008`) and 30-Day Forward PD scores require mandatory human analyst review before initiating any customer outreach or collections action.
+        - **Data Processing & Zero Disk Persistence:** Uploaded CSV/XLSX files (`CSV_UPLOAD` mode) and read-only DB credentials are processed strictly in volatile session RAM; zero client PII or loan records are persisted to server disk.
+        - **Intellectual Property:** © 2026 CR-EWIS Analytics Platform. All Rights Reserved. Rule definitions, UI design, and scoring pipelines are proprietary to the platform.
+        """
+    )
