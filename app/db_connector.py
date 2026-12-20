@@ -1,187 +1,262 @@
-import os
-import sys
-from pathlib import Path
+"""
+File: app/db_connector.py
+Project: CR-EWIS (Credit Risk, Loan Portfolio & Early Warning Intelligence System)
+Purpose: Multi-Tenant SaaS Data Source Connector supporting:
+         - FREE_DEMO: Built-in volatile synthetic portfolio only (external sources locked)
+         - PAID_TENANT BYODB: CSV/Excel (RAM), PostgreSQL (psycopg), Oracle Thin Mode (oracledb),
+           and Microsoft SQL Server (pymssql / sqlalchemy) with zero disk persistence of credentials.
+Compliance: Enforces read-only SELECT validation, zero credential auto-fill, and volatile RAM storage.
+"""
+
+import re
+from typing import Tuple
+
 import pandas as pd
-import psycopg
 import streamlit as st
-from dotenv import load_dotenv
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
+from app.csv_analyzer import prepare_uploaded_portfolio
 
-from app.csv_analyzer import prepare_uploaded_portfolio  # noqa: E402
+DB_ENGINES = [
+    "CSV / Excel Upload (Volatile RAM)",
+    "PostgreSQL (psycopg)",
+    "Oracle Database (Thin Mode)",
+    "Microsoft SQL Server (pymssql)",
+]
 
-load_dotenv()
-
-REQUIRED_MART_OBJECTS = {
-    "vw_latest_loan_snapshot",
-    "fact_ews_alert",
-    "fact_risk_score",
-    "fact_payment",
+DEFAULT_PORTS = {
+    "PostgreSQL (psycopg)": "5432",
+    "Oracle Database (Thin Mode)": "1521",
+    "Microsoft SQL Server (pymssql)": "1433",
 }
 
-
-def get_default_dsn() -> str:
-    return (
-        f"host={os.getenv('DB_HOST') or os.getenv('PGHOST', 'localhost')} "
-        f"port={os.getenv('DB_PORT') or os.getenv('PGPORT', '5432')} "
-        f"dbname={os.getenv('DB_NAME') or os.getenv('PGDATABASE', 'crewis_db')} "
-        f"user={os.getenv('DB_USER') or os.getenv('PGUSER', 'postgres')} "
-        f"password={os.getenv('DB_PASSWORD') or os.getenv('POSTGRES_PASSWORD') or os.getenv('PGPASSWORD', '')}"
-    )
+_IDENTIFIER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.$]*$")
 
 
 def get_active_source() -> str:
-    """Returns one of: 'SYNTHETIC', 'CLIENT_DB', 'CSV_UPLOAD'."""
-    return st.session_state.get("active_data_source", "SYNTHETIC")
+    """Returns active tenant data source mode: SYNTHETIC_DEMO, CSV_UPLOAD, or BYODB_SQL."""
+    return str(st.session_state.get("tenant_data_mode", "SYNTHETIC_DEMO"))
 
 
-def get_active_dsn() -> str:
-    if get_active_source() == "CLIENT_DB" and st.session_state.get("custom_db_dsn"):
-        return st.session_state["custom_db_dsn"]
-    return get_default_dsn()
+def _validate_readonly_query(query_mode: str, table_name: str, custom_sql: str) -> str:
+    """Validates and returns a safe read-only SELECT statement."""
+    if query_mode == "Table / View Name":
+        tbl = table_name.strip()
+        if not tbl or not _IDENTIFIER_RE.match(tbl):
+            raise ValueError("Enter a valid schema.table or view name (letters, numbers, underscores, and dots only).")
+        return f"SELECT * FROM {tbl} FETCH FIRST 10000 ROWS ONLY" if False else f"SELECT * FROM {tbl}"
+
+    sql = custom_sql.strip().rstrip(";")
+    if not sql:
+        raise ValueError("Enter a read-only SELECT query.")
+    upper_sql = sql.upper()
+    if not (upper_sql.startswith("SELECT ") or upper_sql.startswith("WITH ")):
+        raise ValueError("Security Policy: Only read-only SELECT queries are permitted in BYODB mode.")
+    forbidden = ("INSERT ", "UPDATE ", "DELETE ", "DROP ", "ALTER ", "TRUNCATE ", "EXEC ", "MERGE ", "GRANT ", "REVOKE ")
+    if any(tok in upper_sql for tok in forbidden):
+        raise ValueError("Security Policy: Write or DDL statements are blocked in BYODB mode.")
+    if ";" in sql:
+        raise ValueError("Security Policy: Multiple SQL statements are not permitted.")
+    return sql
 
 
-def verify_and_connect_postgres(
+def test_and_fetch_byodb(
+    engine: str,
     host: str,
     port: str,
-    dbname: str,
-    user: str,
+    database: str,
+    username: str,
     password: str,
-    sslmode: str = "prefer",
-) -> tuple[bool, str]:
-    clean_host = host.strip()
-    clean_port = port.strip() or "5432"
-    clean_db = dbname.strip()
-    clean_user = user.strip()
+    query_mode: str,
+    table_name: str,
+    custom_sql: str,
+) -> Tuple[pd.DataFrame, str]:
+    """Connects to client PostgreSQL, Oracle (Thin Mode), or MS SQL Server in RAM and returns raw DataFrame."""
+    h = host.strip()
+    p_str = port.strip() or DEFAULT_PORTS.get(engine, "")
+    db = database.strip()
+    user = username.strip()
 
-    dsn = (
-        f"host={clean_host} port={clean_port} dbname={clean_db} "
-        f"user={clean_user} password={password} sslmode={sslmode} "
-        f"connect_timeout=5 options='-c default_transaction_read_only=on'"
-    )
+    if not h or not db or not user or not password:
+        raise ValueError("Host, Database/Service Name, Username, and Password are all required.")
 
-    try:
-        with psycopg.connect(dsn) as conn:
+    port_int = int(p_str)
+    sql = _validate_readonly_query(query_mode, table_name, custom_sql)
+
+    if engine == "PostgreSQL (psycopg)":
+        import psycopg
+
+        conn_str = f"host={h} port={port_int} dbname={db} user={user} password={password} connect_timeout=8"
+        with psycopg.connect(conn_str, autocommit=True) as conn:
             with conn.cursor() as cur:
-                cur.execute(
-                    """
-                    SELECT table_name
-                    FROM information_schema.tables
-                    WHERE table_schema = 'mart';
-                    """
-                )
-                existing = {row[0] for row in cur.fetchall()}
+                cur.execute("SET TRANSACTION READ ONLY;")
+                cur.execute(sql)
+                cols = [desc[0] for desc in cur.description] if cur.description else []
+                rows = cur.fetchall()
+        raw_df = pd.DataFrame(rows, columns=cols)
+        label = f"PostgreSQL @ {h}:{port_int}/{db}"
+        return raw_df, label
 
-        missing = REQUIRED_MART_OBJECTS - existing
-        if missing:
-            return (
-                False,
-                f"Connected to `{clean_db}`, but missing required `mart` tables/views: {', '.join(sorted(missing))}",
+    if engine == "Oracle Database (Thin Mode)":
+        import oracledb
+
+        # Pure-Python Thin Mode requires zero Oracle Instant Client binaries on cloud servers
+        dsn = oracledb.makedsn(h, port_int, service_name=db)
+        with oracledb.connect(user=user, password=password, dsn=dsn) as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql)
+                cols = [desc[0] for desc in cur.description] if cur.description else []
+                rows = cur.fetchall()
+        raw_df = pd.DataFrame(rows, columns=cols)
+        label = f"Oracle Thin @ {h}:{port_int}/{db}"
+        return raw_df, label
+
+    if engine == "Microsoft SQL Server (pymssql)":
+        import pymssql
+
+        with pymssql.connect(
+            server=h,
+            port=port_int,
+            user=user,
+            password=password,
+            database=db,
+            login_timeout=8,
+            timeout=20,
+        ) as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql)
+                cols = [desc[0] for desc in cur.description] if cur.description else []
+                rows = cur.fetchall()
+        raw_df = pd.DataFrame(rows, columns=cols)
+        label = f"MS SQL Server @ {h}:{port_int}/{db}"
+        return raw_df, label
+
+    raise ValueError(f"Unsupported database engine: {engine}")
+
+
+def render_data_source_sidebar(is_paid_tenant: bool, on_upgrade_click) -> None:
+    """Renders tenant-isolated Data Source & BYODB panel in the sidebar with zero auto-fill."""
+    with st.expander("🔌 Data Source & BYODB Connector", expanded=True):
+        if not is_paid_tenant:
+            st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"
+            st.info(
+                "**Tier 1 — Free Synthetic Demo Mode:** Running on built-in synthetic 21+ NBFC portfolio data in volatile RAM."
             )
+            st.caption(
+                "🔒 Custom CSV/Excel uploads, PostgreSQL, Oracle Thin, and MS SQL Server BYODB connectors are locked in Free Demo Mode."
+            )
+            if st.button(
+                "⚡ Upgrade to Dedicated Workspace (₹200 + ₹100/User)",
+                key="sidebar_upgrade_btn",
+                use_container_width=True,
+            ):
+                on_upgrade_click()
+            return
 
-        st.session_state["custom_db_dsn"] = dsn
-        st.session_state["custom_db_label"] = f"{clean_db}@{clean_host}:{clean_port}"
-        st.session_state["active_data_source"] = "CLIENT_DB"
-        st.session_state.pop("uploaded_portfolio_df", None)
-        return True, f"Connected securely (Read-Only) to `{clean_db}@{clean_host}`!"
-    except Exception as exc:
-        return False, f"Connection failed: {exc}"
-
-
-def fetch_sql_df(query: str, params: tuple | None = None) -> pd.DataFrame:
-    """Executes read-only SQL against the currently active PostgreSQL source."""
-    dsn = get_active_dsn()
-    with psycopg.connect(dsn) as conn:
-        with conn.cursor() as cur:
-            cur.execute(query, params)
-            rows = cur.fetchall()
-            cols = [desc[0] for desc in cur.description] if cur.description else []
-    return pd.DataFrame(rows, columns=cols)
-
-
-def clear_session_connections() -> None:
-    for key in (
-        "custom_db_dsn",
-        "custom_db_label",
-        "uploaded_portfolio_df",
-        "uploaded_file_name",
-    ):
-        st.session_state.pop(key, None)
-    st.session_state["active_data_source"] = "SYNTHETIC"
-
-
-def render_data_source_sidebar() -> None:
-    with st.sidebar.expander("🔌 Data Source Connector", expanded=True):
-        options = [
-            "Synthetic Demo (Default)",
-            "Connect Client PostgreSQL",
-            "Upload CSV / Excel File",
-        ]
-        current = get_active_source()
-        default_idx = {"SYNTHETIC": 0, "CLIENT_DB": 1, "CSV_UPLOAD": 2}.get(current, 0)
-
-        selected = st.radio(
-            "Select Data Source",
-            options,
-            index=default_idx,
-            key="connector_mode_radio",
+        # Tier 2: Paid Dedicated Tenant Workspace
+        source_choice = st.radio(
+            "Select Portfolio Source",
+            [
+                "Synthetic Demo Portfolio",
+                "CSV / Excel Upload (Volatile RAM)",
+                "External Database (BYODB)",
+            ],
+            key="paid_source_radio",
         )
 
-        if selected == "Synthetic Demo (Default)":
-            if current != "SYNTHETIC":
-                clear_session_connections()
-                st.rerun()
-            st.caption("Active: Certified local synthetic warehouse (`crewis_db`).")
-            return
+        if source_choice == "Synthetic Demo Portfolio":
+            st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"
+            st.caption("Active: Certified synthetic NBFC portfolio in volatile session RAM.")
 
-        if selected == "Connect Client PostgreSQL":
-            st.caption("Credentials stay in browser RAM only (zero disk storage, read-only enforced).")
-            with st.form("client_pg_form"):
-                host = st.text_input("Host", placeholder="db.client-nbfc.internal")
-                port = st.text_input("Port", value="5432")
-                dbname = st.text_input("Database Name", placeholder="crewis_mart")
-                user = st.text_input("Read-Only User", placeholder="crewis_ro")
-                password = st.text_input("Password", type="password")
-                sslmode = st.selectbox("SSL Mode", ["prefer", "require", "disable"], index=0)
-                connect_btn = st.form_submit_button("Test & Connect")
-
-            if connect_btn:
-                if not all([host, port, dbname, user, password]):
-                    st.error("Please fill all database connection fields.")
-                else:
-                    ok, msg = verify_and_connect_postgres(host, port, dbname, user, password, sslmode)
-                    if ok:
-                        st.success(msg)
-                        st.rerun()
-                    else:
-                        st.error(msg)
-
-            if current == "CLIENT_DB":
-                st.info(f"Connected: `{st.session_state.get('custom_db_label')}`")
-                if st.button("Disconnect Client DB"):
-                    clear_session_connections()
-                    st.rerun()
-            return
-
-        if selected == "Upload CSV / Excel File":
-            st.caption("Upload loan snapshot CSV/XLSX (required: `loan_id`, `dpd`, `outstanding_principal`).")
-            up_file = st.file_uploader("Choose CSV or Excel", type=["csv", "xlsx"], key="client_file_uploader")
+        elif source_choice == "CSV / Excel Upload (Volatile RAM)":
+            up_file = st.file_uploader(
+                "Upload Loan Snapshot (.csv / .xlsx)",
+                type=["csv", "xlsx"],
+                key="tenant_portfolio_uploader",
+                help="Required columns: loan_id, dpd, outstanding_principal. Processed strictly in RAM.",
+            )
             if up_file is not None:
                 try:
-                    raw_df = pd.read_csv(up_file) if up_file.name.lower().endswith(".csv") else pd.read_excel(up_file)
-                    scored_df = prepare_uploaded_portfolio(raw_df)
-                    st.session_state["uploaded_portfolio_df"] = scored_df
-                    st.session_state["uploaded_file_name"] = up_file.name
-                    st.session_state["active_data_source"] = "CSV_UPLOAD"
-                    st.session_state.pop("custom_db_dsn", None)
-                    st.success(f"Loaded & scored {len(scored_df):,} loans from `{up_file.name}`!")
+                    raw = (
+                        pd.read_csv(up_file)
+                        if up_file.name.lower().endswith(".csv")
+                        else pd.read_excel(up_file)
+                    )
+                    scored = prepare_uploaded_portfolio(raw)
+                    st.session_state["tenant_uploaded_df"] = scored
+                    st.session_state["tenant_uploaded_name"] = up_file.name
+                    st.session_state["tenant_data_mode"] = "CSV_UPLOAD"
+                    st.success(f"Loaded {len(scored):,} loans in volatile RAM.")
                 except Exception as exc:
-                    st.error(f"File validation error: {exc}")
+                    st.error(f"File validation failed: {exc}")
 
-            if current == "CSV_UPLOAD" and "uploaded_portfolio_df" in st.session_state:
-                st.info(f"Active File: `{st.session_state.get('uploaded_file_name')}`")
-                if st.button("Clear Uploaded File"):
-                    clear_session_connections()
+            if st.session_state.get("tenant_data_mode") == "CSV_UPLOAD":
+                if st.button("Clear Uploaded File from RAM", key="clear_ram_csv_btn", use_container_width=True):
+                    st.session_state.pop("tenant_uploaded_df", None)
+                    st.session_state.pop("tenant_uploaded_name", None)
+                    st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"
+                    st.rerun()
+
+        else:
+            # BYODB: PostgreSQL, Oracle Thin Mode, Microsoft SQL Server (Zero Auto-Fill)
+            db_engine = st.selectbox(
+                "Database Engine",
+                [
+                    "PostgreSQL (psycopg)",
+                    "Oracle Database (Thin Mode)",
+                    "Microsoft SQL Server (pymssql)",
+                ],
+                key="byodb_engine_sel",
+            )
+            host_in = st.text_input("Host / Endpoint", value="", placeholder="e.g., db.client-nbfc.internal", key="byodb_host")
+            port_in = st.text_input("Port", value="", placeholder=DEFAULT_PORTS[db_engine], key="byodb_port")
+            db_in = st.text_input("Database / Oracle Service Name", value="", placeholder="e.g., ORCLPDB1 or risk_mart", key="byodb_db")
+            user_in = st.text_input("Read-Only Username", value="", placeholder="e.g., crewis_ro_user", key="byodb_user")
+            pwd_in = st.text_input("Password", value="", type="password", placeholder="••••••••", key="byodb_pwd")
+
+            q_mode = st.radio(
+                "Query Mode",
+                ["Table / View Name", "Custom Read-Only SELECT"],
+                horizontal=True,
+                key="byodb_qmode",
+            )
+            if q_mode == "Table / View Name":
+                tbl_in = st.text_input("Schema.Table / View", value="", placeholder="e.g., mart.vw_loan_snapshot", key="byodb_tbl")
+                sql_in = ""
+            else:
+                tbl_in = ""
+                sql_in = st.text_area(
+                    "Read-Only SELECT Query",
+                    value="",
+                    placeholder="SELECT loan_id, product_code, region, dpd, outstanding_principal, overdue_amount FROM mart.loan_snapshot",
+                    key="byodb_sql",
+                )
+
+            if st.button("🔌 Test & Connect", type="primary", key="byodb_connect_btn", use_container_width=True):
+                try:
+                    raw_sql_df, conn_label = test_and_fetch_byodb(
+                        engine=db_engine,
+                        host=host_in,
+                        port=port_in,
+                        database=db_in,
+                        username=user_in,
+                        password=pwd_in,
+                        query_mode=q_mode,
+                        table_name=tbl_in,
+                        custom_sql=sql_in,
+                    )
+                    scored_sql_df = prepare_uploaded_portfolio(raw_sql_df)
+                    st.session_state["tenant_byodb_df"] = scored_sql_df
+                    st.session_state["tenant_byodb_label"] = conn_label
+                    st.session_state["tenant_data_mode"] = "BYODB_SQL"
+                    st.success(f"Connected ({conn_label}) — {len(scored_sql_df):,} rows loaded into volatile RAM.")
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"Connection / Schema Error: {exc}")
+
+            if st.session_state.get("tenant_data_mode") == "BYODB_SQL":
+                st.caption(f"Connected: `{st.session_state.get('tenant_byodb_label', 'Client DB')}`")
+                if st.button("Disconnect & Purge RAM Session", key="byodb_disconnect_btn", use_container_width=True):
+                    st.session_state.pop("tenant_byodb_df", None)
+                    st.session_state.pop("tenant_byodb_label", None)
+                    st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"
                     st.rerun()

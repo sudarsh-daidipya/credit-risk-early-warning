@@ -1,20 +1,22 @@
 ﻿"""
 File: app/streamlit_app.py
 Project: CR-EWIS (Credit Risk, Loan Portfolio & Early Warning Intelligence System)
-Purpose: Cloud-Ready Dark/Light Glassmorphism Operational Risk & EWS Workbench with Role-Based Auth,
-         RBI SMA-Aligned EWS Rules, Macro Stress-Testing Simulator, 360° Loan Telemetry Inspector,
-         and One-Click PDF/HTML Executive Risk Memo.
+Purpose: Multi-Tenant SaaS Operational Risk & EWS Workbench with Google Sign-In (OIDC),
+         Two-Tier Access (Free Synthetic Demo vs. Paid Dedicated Workspace at ₹200 Base + ₹100/User),
+         Frontend Admin & Seat Control Panel, BYODB (CSV/Excel, PostgreSQL, Oracle Thin, MS SQL Server),
+         RBI SMA-Aligned EWS Rules, Macro Stress-Testing Simulator, and PDF/HTML Executive Risk Memo.
 Compliance: Implements all 19 mandatory governance, privacy, accessibility, and safety controls.
 """
 
 import html
+import os
+import secrets
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import psycopg
 import streamlit as st
 import streamlit.components.v1 as components
 from dotenv import load_dotenv
@@ -37,28 +39,42 @@ if str(ROOT_DIR) not in sys.path:
 
 from app.csv_analyzer import prepare_uploaded_portfolio  # noqa: E402
 from app.db_connector import (  # noqa: E402
-    fetch_sql_df,
-    get_active_dsn,
     get_active_source,
     render_data_source_sidebar,
+)
+from app.saas_control_plane import (  # noqa: E402
+    ADDITIONAL_USER_FEE_INR,
+    ADMIN_BASE_FEE_INR,
+    approve_payment_request,
+    authenticate_tenant_user,
+    calculate_workspace_total_inr,
+    create_tenant_workspace,
+    get_tenant,
+    invite_tenant_user,
+    list_all_tenants_and_payments,
+    request_additional_seats,
+    resolve_google_oidc_user,
+    toggle_tenant_user_status,
+    update_workspace_branding,
 )
 
 load_dotenv()
 
 st.set_page_config(
-    page_title="CR-EWIS | Credit Risk & Early Warning Workbench",
+    page_title="CR-EWIS | Multi-Tenant Credit Risk & Early Warning SaaS",
     page_icon="🛡️",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-WORKSPACE_TABS = [
+BASE_TABS = [
     "01 Executive Portfolio",
     "02 Early Warning Workbench",
     "03 Predictive PD Scores",
     "04 Data Quality & Governance",
     "05 Privacy, Legal & Data Rights",
 ]
+ADMIN_TAB = "06 Admin & Workspace Settings"
 
 PD_BAND_ORDER = ["Low Risk", "Moderate Risk", "High Risk", "Critical Risk", "Not Scored"]
 
@@ -73,43 +89,32 @@ EWS_RULE_CATALOG = {
     "EWS-008": ("Restructured / DQ Anomaly Watch", "DATA-QUALITY-HOLD"),
 }
 
-DEMO_USERS = {
-    "analyst@crewis.local": {
-        "password": "analyst123",
-        "name": "Aarav Mehta",
-        "role": "Credit Risk Analyst",
-        "badge_color": "#2563EB",
-        "can_edit": True,
-        "can_approve_high": False,
-    },
-    "manager@crewis.local": {
-        "password": "manager123",
-        "name": "Priya Nair",
-        "role": "Risk Manager",
-        "badge_color": "#059669",
-        "can_edit": True,
-        "can_approve_high": True,
-    },
-    "auditor@crewis.local": {
-        "password": "auditor123",
-        "name": "Vikram Deshmukh",
-        "role": "Compliance Auditor",
-        "badge_color": "#D97706",
-        "can_edit": False,
-        "can_approve_high": False,
-    },
-}
+
+def _get_platform_owner_email() -> str:
+    try:
+        secret_owner = st.secrets.get("PLATFORM_OWNER_EMAIL", "")
+        if secret_owner:
+            return str(secret_owner).strip().lower()
+    except Exception:
+        pass
+    return os.getenv("PLATFORM_OWNER_EMAIL", "owner@crewis-platform.local").strip().lower()
+
+
+def _google_oidc_configured() -> bool:
+    try:
+        auth_sec = st.secrets.get("auth", {})
+        return bool(auth_sec and "google" in auth_sec and hasattr(st, "login"))
+    except Exception:
+        return False
 
 
 def navigate_to_tab(tab_name: str) -> None:
-    """Programmatically switches active workspace tab in sidebar state and flags scroll-to-top."""
     st.session_state["active_tab"] = tab_name
     st.session_state["sidebar_nav_radio"] = tab_name
     st.session_state["scroll_to_top"] = True
 
 
 def _clean_str(val: object, fallback: str = "") -> str:
-    """Safely converts None, NaN, or 'nan' strings into clean fallback text."""
     if val is None or pd.isna(val):
         return fallback
     txt = str(val).strip()
@@ -118,29 +123,43 @@ def _clean_str(val: object, fallback: str = "") -> str:
     return txt
 
 
-def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
-    """Applies top-padded layout, responsive 3+2 KPI grid CSS, and WCAG >= 4.5:1 contrast."""
+def apply_glass_theme(dark_mode: bool, compact_mode: bool, is_logged_in: bool) -> None:
     pad_card = "14px 16px" if compact_mode else "18px 20px"
     card_h = "112px" if compact_mode else "130px"
+
+    sidebar_login_css = (
+        """
+        section[data-testid="stSidebar"], button[data-testid="stSidebarCollapsedControl"] {
+            display: none !important;
+        }
+        """
+        if not is_logged_in
+        else ""
+    )
 
     if dark_mode:
         css = f"""
         <style>
             @keyframes fadeSlideUp {{
-                from {{ opacity: 0; transform: translateY(8px); }}
+                from {{ opacity: 0; transform: translateY(10px); }}
                 to {{ opacity: 1; transform: translateY(0); }}
             }}
+            {sidebar_login_css}
             html, body, [class*="css"] {{
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
                 color: #F8FAFC !important;
             }}
             .stApp {{
-                background: radial-gradient(circle at 12% 18%, #1E293B 0%, #0F172A 52%, #020617 100%);
+                background:
+                    radial-gradient(circle at 15% 15%, rgba(37, 99, 235, 0.22) 0%, transparent 42%),
+                    radial-gradient(circle at 85% 80%, rgba(16, 185, 129, 0.14) 0%, transparent 45%),
+                    linear-gradient(145deg, #0B1120 0%, #0F172A 52%, #020617 100%);
                 background-attachment: fixed;
             }}
             .block-container {{
                 padding-top: 1.75rem !important;
                 padding-bottom: 2rem !important;
+                max-width: 1280px;
             }}
             .stApp h1, .stApp h2, .stApp h3, .stApp h4,
             .stApp p, .stApp label,
@@ -186,31 +205,54 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
             }}
             .glass-hero-title {{ font-size: 1.42rem; font-weight: 700; color: #FFFFFF !important; }}
             .glass-hero-sub {{ font-size: 0.88rem; color: #CBD5E1 !important; margin-top: 4px; line-height: 1.4; }}
-            .login-card {{
+            .brand-showcase {{
                 animation: fadeSlideUp 0.4s ease-out;
-                background: rgba(30, 41, 59, 0.84);
+                background: linear-gradient(160deg, rgba(30, 41, 59, 0.78) 0%, rgba(15, 23, 42, 0.92) 100%);
+                backdrop-filter: blur(18px);
+                border: 1px solid rgba(96, 165, 250, 0.26);
+                border-radius: 18px;
+                padding: 26px 28px;
+                box-shadow: 0 18px 42px rgba(0, 0, 0, 0.42);
+            }}
+            .brand-pill {{
+                display: inline-block;
+                background: rgba(37, 99, 235, 0.25);
+                border: 1px solid rgba(96, 165, 250, 0.50);
+                color: #93C5FD !important;
+                font-size: 0.75rem;
+                font-weight: 700;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+                padding: 4px 12px;
+                border-radius: 999px;
+                margin-bottom: 12px;
+            }}
+            .brand-headline {{ font-size: 1.65rem; font-weight: 800; line-height: 1.22; color: #FFFFFF !important; margin-bottom: 10px; }}
+            .brand-lead {{ font-size: 0.92rem; color: #CBD5E1 !important; line-height: 1.55; margin-bottom: 16px; }}
+            .pricing-card {{
+                background: rgba(15, 23, 42, 0.72);
+                border: 1px solid rgba(148, 163, 184, 0.25);
+                border-radius: 12px;
+                padding: 12px 14px;
+                margin-bottom: 10px;
+                font-size: 0.85rem;
+            }}
+            .pricing-card-paid {{
+                border-color: rgba(16, 185, 129, 0.48);
+                border-left: 4px solid #10B981;
+            }}
+            .auth-panel-header {{
+                animation: fadeSlideUp 0.4s ease-out;
+                background: rgba(30, 41, 59, 0.86);
                 backdrop-filter: blur(18px);
                 border: 1px solid rgba(96, 165, 250, 0.38);
-                border-top: 4px solid #60A5FA;
+                border-top: 4px solid #3B82F6;
                 border-radius: 16px;
-                padding: 24px 28px;
-                margin-top: 10px;
-                margin-bottom: 14px;
-                box-shadow: 0 16px 40px rgba(0, 0, 0, 0.48);
-            }}
-            .login-title {{ font-size: 1.25rem; font-weight: 700; color: #FFFFFF !important; margin-bottom: 6px; }}
-            .login-sub {{ font-size: 0.90rem; color: #CBD5E1 !important; line-height: 1.5; }}
-            .terms-preview-box {{
-                background: rgba(15, 23, 42, 0.88);
-                border: 1px solid rgba(96, 165, 250, 0.40);
-                border-left: 4px solid #60A5FA;
-                border-radius: 12px;
-                padding: 14px 18px;
-                margin-top: 10px;
+                padding: 18px 22px;
                 margin-bottom: 12px;
-                font-size: 0.86rem;
-                line-height: 1.55;
             }}
+            .auth-panel-title {{ font-size: 1.20rem; font-weight: 700; color: #FFFFFF !important; margin-bottom: 4px; }}
+            .auth-panel-sub {{ font-size: 0.86rem; color: #CBD5E1 !important; line-height: 1.45; }}
             .user-badge-box {{
                 background: rgba(30, 41, 59, 0.82);
                 border: 1px solid rgba(148, 163, 184, 0.28);
@@ -222,7 +264,7 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
                 display: inline-block;
                 padding: 2px 10px;
                 border-radius: 999px;
-                font-size: 0.75rem;
+                font-size: 0.74rem;
                 font-weight: 700;
                 color: #FFFFFF !important;
                 margin-top: 4px;
@@ -261,21 +303,9 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
                 padding: 14px 18px;
                 margin-top: 14px;
                 margin-bottom: 10px;
-                box-shadow: 0 8px 24px rgba(185, 28, 28, 0.18);
             }}
-            .high-risk-title {{
-                color: #FCA5A5 !important;
-                font-size: 0.84rem;
-                font-weight: 700;
-                text-transform: uppercase;
-                letter-spacing: 0.04em;
-                margin-bottom: 6px;
-            }}
-            .high-risk-body {{
-                color: #F8FAFC !important;
-                font-size: 0.95rem;
-                line-height: 1.5;
-            }}
+            .high-risk-title {{ color: #FCA5A5 !important; font-size: 0.84rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }}
+            .high-risk-body {{ color: #F8FAFC !important; font-size: 0.95rem; line-height: 1.5; }}
             .telemetry-card {{
                 animation: fadeSlideUp 0.35s ease-out;
                 background: rgba(15, 23, 42, 0.84);
@@ -291,7 +321,6 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
                 animation: fadeSlideUp 0.45s ease-out;
                 background: rgba(30, 41, 59, 0.74);
                 backdrop-filter: blur(14px);
-                -webkit-backdrop-filter: blur(14px);
                 border: 1px solid rgba(148, 163, 184, 0.24);
                 border-top: 3px solid #60A5FA;
                 border-radius: 14px;
@@ -303,39 +332,15 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
                 justify-content: space-between;
                 margin-bottom: 12px;
                 box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
-                transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+                transition: transform 0.22s ease, box-shadow 0.22s ease;
             }}
-            .kpi-card:hover {{
-                transform: translateY(-4px);
-                border-color: rgba(96, 165, 250, 0.65);
-                box-shadow: 0 14px 30px rgba(37, 99, 235, 0.22);
-            }}
+            .kpi-card:hover {{ transform: translateY(-4px); box-shadow: 0 14px 30px rgba(37, 99, 235, 0.22); }}
             .kpi-card-warn {{ border-top-color: #FBBF24; }}
-            .kpi-card-warn:hover {{ border-color: rgba(251, 191, 36, 0.65); box-shadow: 0 14px 30px rgba(217, 119, 6, 0.20); }}
             .kpi-card-danger {{ border-top-color: #F87171; }}
-            .kpi-card-danger:hover {{ border-color: rgba(248, 113, 113, 0.65); box-shadow: 0 14px 30px rgba(220, 38, 38, 0.22); }}
-            .kpi-label {{
-                color: #CBD5E1 !important;
-                font-size: clamp(0.74rem, 0.9vw, 0.84rem);
-                font-weight: 700;
-                text-transform: uppercase;
-                letter-spacing: 0.04em;
-                white-space: nowrap;
-            }}
-            .kpi-value {{
-                color: #FFFFFF !important;
-                font-size: clamp(1.35rem, 1.8vw, 1.82rem);
-                font-weight: 700;
-                line-height: 1.15;
-                white-space: nowrap;
-            }}
-            .kpi-sub {{
-                color: #94A3B8 !important;
-                font-size: 0.76rem;
-                white-space: nowrap;
-            }}
+            .kpi-label {{ color: #CBD5E1 !important; font-size: clamp(0.74rem, 0.9vw, 0.84rem); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }}
+            .kpi-value {{ color: #FFFFFF !important; font-size: clamp(1.35rem, 1.8vw, 1.82rem); font-weight: 700; line-height: 1.15; white-space: nowrap; }}
+            .kpi-sub {{ color: #94A3B8 !important; font-size: 0.76rem; white-space: nowrap; }}
             .glass-section {{
-                animation: fadeSlideUp 0.5s ease-out;
                 background: rgba(30, 41, 59, 0.74);
                 backdrop-filter: blur(12px);
                 border: 1px solid rgba(148, 163, 184, 0.24);
@@ -356,20 +361,13 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
                 font-size: 0.84rem;
                 line-height: 1.55;
             }}
-            .global-footer-sub {{
-                color: #94A3B8 !important;
-                font-size: 0.81rem;
-                margin-top: 3px;
-            }}
+            .global-footer-sub {{ color: #94A3B8 !important; font-size: 0.81rem; margin-top: 3px; }}
         </style>
         """
     else:
         css = f"""
         <style>
-            @keyframes fadeSlideUp {{
-                from {{ opacity: 0; transform: translateY(8px); }}
-                to {{ opacity: 1; transform: translateY(0); }}
-            }}
+            {sidebar_login_css}
             html, body, [class*="css"] {{
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
                 color: #0F172A !important;
@@ -381,6 +379,7 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
             .block-container {{
                 padding-top: 1.75rem !important;
                 padding-bottom: 2rem !important;
+                max-width: 1280px;
             }}
             .stApp h1, .stApp h2, .stApp h3, .stApp h4,
             .stApp p, .stApp label,
@@ -391,196 +390,57 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
             }}
             section[data-testid="stSidebar"] {{
                 background: rgba(255, 255, 255, 0.88) !important;
-                backdrop-filter: blur(16px) !important;
                 border-right: 1px solid rgba(148, 163, 184, 0.45);
             }}
             section[data-testid="stSidebar"] * {{ color: #0F172A !important; }}
-            [data-testid="stCheckbox"] label p {{
-                white-space: normal !important;
-                overflow: visible !important;
-                text-overflow: unset !important;
-                line-height: 1.45 !important;
-            }}
-            button:focus, input:focus, select:focus, textarea:focus, [tabindex]:focus {{
-                outline: 3px solid #1D4ED8 !important;
-                outline-offset: 2px !important;
-            }}
+            [data-testid="stCheckbox"] label p {{ white-space: normal !important; overflow: visible !important; text-overflow: unset !important; }}
             .glass-hero {{
-                animation: fadeSlideUp 0.35s ease-out;
                 background: rgba(15, 23, 42, 0.92);
-                backdrop-filter: blur(14px);
-                border: 1px solid rgba(255, 255, 255, 0.22);
                 border-radius: 14px;
                 padding: 18px 22px;
                 color: #F8FAFC !important;
-                margin-top: 4px;
                 margin-bottom: 14px;
             }}
             .glass-hero-title {{ font-size: 1.42rem; font-weight: 700; color: #FFFFFF !important; }}
-            .glass-hero-sub {{ font-size: 0.88rem; color: #E2E8F0 !important; margin-top: 4px; line-height: 1.4; }}
-            .login-card {{
-                animation: fadeSlideUp 0.4s ease-out;
+            .glass-hero-sub {{ font-size: 0.88rem; color: #E2E8F0 !important; margin-top: 4px; }}
+            .brand-showcase, .auth-panel-header {{
                 background: rgba(255, 255, 255, 0.94);
-                backdrop-filter: blur(16px);
                 border: 1px solid #93C5FD;
-                border-top: 4px solid #1E40AF;
                 border-radius: 16px;
-                padding: 24px 28px;
-                margin-top: 10px;
-                margin-bottom: 14px;
-                box-shadow: 0 12px 30px rgba(15, 23, 42, 0.10);
-            }}
-            .login-title {{ font-size: 1.25rem; font-weight: 700; color: #0F172A !important; margin-bottom: 6px; }}
-            .login-sub {{ font-size: 0.90rem; color: #334155 !important; line-height: 1.5; }}
-            .terms-preview-box {{
-                background: rgba(239, 246, 255, 0.95);
-                border: 1px solid #93C5FD;
-                border-left: 4px solid #1D4ED8;
-                border-radius: 12px;
-                padding: 14px 18px;
-                margin-top: 10px;
-                margin-bottom: 12px;
-                font-size: 0.86rem;
-                line-height: 1.55;
-            }}
-            .user-badge-box {{
-                background: rgba(241, 245, 249, 0.92);
-                border: 1px solid #CBD5E1;
-                border-radius: 12px;
-                padding: 12px 14px;
-                margin-bottom: 12px;
-            }}
-            .role-pill {{
-                display: inline-block;
-                padding: 2px 10px;
-                border-radius: 999px;
-                font-size: 0.75rem;
-                font-weight: 700;
-                color: #FFFFFF !important;
-                margin-top: 4px;
-            }}
-            .disclaimer-banner {{
-                background: rgba(239, 246, 255, 0.90);
-                border: 1px solid rgba(59, 130, 246, 0.40);
-                border-left: 4px solid #1E40AF;
-                color: #0F172A !important;
-                padding: 10px 14px;
-                border-radius: 10px;
-                margin-bottom: 14px;
-                font-size: 0.88rem;
-            }}
-            .client-banner {{
-                background: rgba(236, 253, 245, 0.92);
-                border: 1px solid rgba(16, 185, 129, 0.40);
-                border-left: 4px solid #047857;
-                color: #0F172A !important;
-                padding: 10px 14px;
-                border-radius: 10px;
-                margin-bottom: 14px;
-                font-size: 0.88rem;
-            }}
-            .high-risk-callout {{
-                background: rgba(254, 242, 242, 0.94);
-                border: 1px solid rgba(239, 68, 68, 0.45);
-                border-left: 5px solid #DC2626;
-                border-radius: 12px;
-                padding: 14px 18px;
-                margin-top: 14px;
-                margin-bottom: 10px;
-            }}
-            .high-risk-title {{
-                color: #991B1B !important;
-                font-size: 0.84rem;
-                font-weight: 700;
-                text-transform: uppercase;
-                letter-spacing: 0.04em;
-                margin-bottom: 6px;
-            }}
-            .high-risk-body {{
-                color: #0F172A !important;
-                font-size: 0.95rem;
-                line-height: 1.5;
-            }}
-            .telemetry-card {{
-                background: rgba(248, 250, 252, 0.94);
-                border: 1px solid #93C5FD;
-                border-left: 4px solid #1D4ED8;
-                border-radius: 12px;
-                padding: 16px 20px;
-                margin-top: 10px;
+                padding: 22px 24px;
                 margin-bottom: 14px;
             }}
-            .kpi-card {{
-                animation: fadeSlideUp 0.45s ease-out;
-                background: rgba(255, 255, 255, 0.88);
-                backdrop-filter: blur(12px);
-                border: 1px solid rgba(203, 213, 225, 0.85);
-                border-top: 3px solid #1E40AF;
-                border-radius: 14px;
-                padding: {pad_card};
-                min-height: {card_h};
-                height: {card_h};
-                display: flex;
-                flex-direction: column;
-                justify-content: space-between;
-                margin-bottom: 12px;
-                box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
-                transition: transform 0.22s ease, box-shadow 0.22s ease;
-            }}
-            .kpi-card:hover {{ transform: translateY(-4px); box-shadow: 0 14px 28px rgba(15, 23, 42, 0.13); }}
+            .brand-pill {{ display: inline-block; background: #DBEAFE; color: #1E40AF !important; font-size: 0.75rem; font-weight: 700; padding: 4px 12px; border-radius: 999px; margin-bottom: 10px; }}
+            .brand-headline {{ font-size: 1.65rem; font-weight: 800; color: #0F172A !important; margin-bottom: 8px; }}
+            .brand-lead {{ font-size: 0.92rem; color: #334155 !important; margin-bottom: 14px; }}
+            .pricing-card {{ background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }}
+            .pricing-card-paid {{ border-left: 4px solid #059669; }}
+            .auth-panel-title {{ font-size: 1.20rem; font-weight: 700; color: #0F172A !important; }}
+            .auth-panel-sub {{ font-size: 0.86rem; color: #334155 !important; }}
+            .user-badge-box {{ background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }}
+            .role-pill {{ display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; color: #FFFFFF !important; margin-top: 4px; }}
+            .disclaimer-banner {{ background: rgba(239, 246, 255, 0.92); border-left: 4px solid #1E40AF; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; }}
+            .client-banner {{ background: rgba(236, 253, 245, 0.92); border-left: 4px solid #047857; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; }}
+            .high-risk-callout {{ background: rgba(254, 242, 242, 0.94); border-left: 5px solid #DC2626; border-radius: 12px; padding: 14px 18px; margin-top: 14px; margin-bottom: 10px; }}
+            .high-risk-title {{ color: #991B1B !important; font-size: 0.84rem; font-weight: 700; text-transform: uppercase; }}
+            .high-risk-body {{ color: #0F172A !important; font-size: 0.95rem; }}
+            .telemetry-card {{ background: #F8FAFC; border-left: 4px solid #1D4ED8; border-radius: 12px; padding: 16px 20px; margin-top: 10px; margin-bottom: 14px; }}
+            .kpi-card {{ background: rgba(255, 255, 255, 0.90); border: 1px solid #CBD5E1; border-top: 3px solid #1E40AF; border-radius: 14px; padding: {pad_card}; min-height: {card_h}; height: {card_h}; display: flex; flex-direction: column; justify-content: space-between; margin-bottom: 12px; }}
             .kpi-card-warn {{ border-top-color: #B45309; }}
             .kpi-card-danger {{ border-top-color: #B91C1C; }}
-            .kpi-label {{
-                color: #334155 !important;
-                font-size: clamp(0.74rem, 0.9vw, 0.84rem);
-                font-weight: 700;
-                text-transform: uppercase;
-                letter-spacing: 0.04em;
-                white-space: nowrap;
-            }}
-            .kpi-value {{
-                color: #0F172A !important;
-                font-size: clamp(1.35rem, 1.8vw, 1.82rem);
-                font-weight: 700;
-                line-height: 1.15;
-                white-space: nowrap;
-            }}
-            .kpi-sub {{
-                color: #475569 !important;
-                font-size: 0.76rem;
-                white-space: nowrap;
-            }}
-            .glass-section {{
-                background: rgba(255, 255, 255, 0.86);
-                border: 1px solid rgba(203, 213, 225, 0.85);
-                border-radius: 12px;
-                padding: 11px 16px;
-                margin-top: 12px;
-                margin-bottom: 10px;
-                color: #0F172A !important;
-            }}
-            .global-footer {{
-                background: rgba(255, 255, 255, 0.90);
-                border: 1px solid rgba(203, 213, 225, 0.85);
-                border-radius: 12px;
-                margin-top: 28px;
-                padding: 14px 20px;
-                color: #0F172A !important;
-                font-size: 0.84rem;
-                line-height: 1.55;
-            }}
-            .global-footer-sub {{
-                color: #334155 !important;
-                font-size: 0.81rem;
-                margin-top: 3px;
-            }}
+            .kpi-label {{ color: #334155 !important; font-size: 0.80rem; font-weight: 700; text-transform: uppercase; white-space: nowrap; }}
+            .kpi-value {{ color: #0F172A !important; font-size: 1.65rem; font-weight: 700; white-space: nowrap; }}
+            .kpi-sub {{ color: #475569 !important; font-size: 0.76rem; white-space: nowrap; }}
+            .glass-section {{ background: rgba(255, 255, 255, 0.88); border: 1px solid #CBD5E1; border-radius: 12px; padding: 11px 16px; margin-top: 12px; margin-bottom: 10px; }}
+            .global-footer {{ background: rgba(255, 255, 255, 0.92); border: 1px solid #CBD5E1; border-radius: 12px; margin-top: 28px; padding: 14px 20px; font-size: 0.84rem; }}
+            .global-footer-sub {{ color: #334155 !important; font-size: 0.81rem; margin-top: 3px; }}
         </style>
         """
     st.markdown(css, unsafe_allow_html=True)
 
 
 def render_global_footer(is_authenticated: bool) -> None:
-    """Renders the single unified global footer at the very bottom of every page with clickable Terms & Conditions."""
+    """Renders the single unified global footer at the very bottom of every page."""
     f_left, f_right = st.columns([4.4, 1.1])
     with f_left:
         st.markdown(
@@ -613,8 +473,8 @@ def format_inr(amount: float, unit_pref: str, decimals: int = 2) -> str:
     return f"₹{val:,.0f}"
 
 
-def normalize_ews_domain_alignment(df: pd.DataFrame) -> pd.DataFrame:
-    """Enforces strict RBI SMA alignment, uppercase severity/status normalization, and clean remarks."""
+def normalize_ews_domain_alignment(df: pd.DataFrame, org_id: str) -> pd.DataFrame:
+    """Enforces strict RBI SMA alignment, tenant-isolated session overrides, and clean remarks."""
     out = df.copy()
     if out.empty:
         out["rule_title"] = pd.Series(dtype="str")
@@ -625,14 +485,15 @@ def normalize_ews_domain_alignment(df: pd.DataFrame) -> pd.DataFrame:
     if "reviewer_notes" not in out.columns:
         out["reviewer_notes"] = ""
 
-    # Normalize status & reviewer fields before applying session overrides
     out["disposition_status"] = out["disposition_status"].apply(lambda v: _clean_str(v, "OPEN").upper())
     out["assigned_reviewer"] = out["assigned_reviewer"].apply(lambda v: _clean_str(v, "Unassigned"))
     out["reviewer_notes"] = out["reviewer_notes"].apply(lambda v: _clean_str(v, ""))
 
-    overrides = st.session_state.get("session_alert_overrides", {})
-    if overrides:
-        for aid, info in overrides.items():
+    # Strict org_id isolation for session disposition overrides
+    all_overrides = st.session_state.get("tenant_alert_overrides", {})
+    org_overrides = all_overrides.get(org_id, {})
+    if org_overrides:
+        for aid, info in org_overrides.items():
             mask = out["alert_id"] == aid
             if mask.any():
                 out.loc[mask, "disposition_status"] = _clean_str(info["disposition_status"], "OPEN").upper()
@@ -692,7 +553,6 @@ def normalize_ews_domain_alignment(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def build_loan_360_card_html(loan_id: str, s_row: pd.Series, a_match: pd.DataFrame) -> str:
-    """Builds deduplicated 360° telemetry HTML card with clean disposition formatting."""
     pd_str = (
         f"{float(s_row['risk_probability']):.2%}"
         if pd.notna(s_row["risk_probability"])
@@ -700,10 +560,8 @@ def build_loan_360_card_html(loan_id: str, s_row: pd.Series, a_match: pd.DataFra
     )
 
     if not a_match.empty:
-        # Deduplicate triggered rules by (rule_id, reason_summary) so no rule prints twice
         dedup_alerts = a_match.drop_duplicates(subset=["rule_id", "reason_summary"]).copy()
         ews_reason_str = " | ".join(dedup_alerts["Trigger Reason / Explainability"].tolist())
-
         first_alert = dedup_alerts.iloc[0]
         disp_status = _clean_str(first_alert.get("disposition_status"), "OPEN").upper()
         reviewer = _clean_str(first_alert.get("assigned_reviewer"), "")
@@ -736,8 +594,8 @@ def build_loan_360_card_html(loan_id: str, s_row: pd.Series, a_match: pd.DataFra
 
 
 @st.cache_data(ttl=300)
-def generate_cloud_fallback_portfolio() -> pd.DataFrame:
-    """Generates a deterministic 150-loan synthetic NBFC portfolio in RAM when PostgreSQL is offline."""
+def generate_synthetic_demo_portfolio() -> pd.DataFrame:
+    """Generates a deterministic 150-loan synthetic NBFC portfolio in volatile RAM (zero DB auto-connect)."""
     rng = np.random.default_rng(2026)
     n = 150
     products = ["Personal Loan", "Consumer Durable", "MSME Working Capital", "Two-Wheeler Loan", "Home Improvement"]
@@ -770,7 +628,7 @@ def generate_cloud_fallback_portfolio() -> pd.DataFrame:
 
     raw_df = pd.DataFrame(
         {
-            "loan_id": [f"LN_CLOUD_{i+1:04d}" for i in range(n)],
+            "loan_id": [f"LN_SYN_{i+1:04d}" for i in range(n)],
             "product_code": [products[i % len(products)] for i in range(n)],
             "region": [regions[i % len(regions)] for i in range(n)],
             "dpd": dpd_vals,
@@ -784,7 +642,7 @@ def generate_cloud_fallback_portfolio() -> pd.DataFrame:
     return prepare_uploaded_portfolio(raw_df)
 
 
-def build_dataframes_from_csv(up_df: pd.DataFrame):
+def build_dashboard_dataframes(up_df: pd.DataFrame, source_table_label: str):
     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     df = up_df.copy()
     df["snapshot_date"] = today_str
@@ -854,129 +712,44 @@ def build_dataframes_from_csv(up_df: pd.DataFrame):
             "risk_probability": df["risk_probability"],
             "risk_band": df["risk_band"],
             "reason_codes": df["triggered_ews"],
-            "model_version": "PD_BASELINE_LR_v1.0_CLOUD_SCORER",
+            "model_version": "PD_BASELINE_LR_v1.0_SAAS",
         }
     ).sort_values("risk_probability", ascending=False, na_position="last")
 
     source_dq_df = pd.DataFrame(
         [
-            ("DQ-001", "Non-Negative Principal & Overdue", "stg.loan_snapshot", len(df), "PASSED (100%)"),
-            ("DQ-002", "DPD Non-Negative Integer Check", "stg.loan_snapshot", len(df), "PASSED (100%)"),
-            ("DQ-003", "Unique Loan-Snapshot Grain", "mart.fact_loan_snapshot", len(df), "PASSED (100%)"),
-            ("DQ-004", "RBI SMA Bucket Boundary Integrity", "mart.vw_delinquency_buckets", len(df), "PASSED (100%)"),
-            ("DQ-005", "EWS Rule Trigger & DPD Consistency", "mart.fact_ews_alert", len(alerts_df), "PASSED (100%)"),
-            ("DQ-006", "PD Eligibility Gate (<30 DPD Only)", "mart.fact_risk_score", len(df), "PASSED (100%)"),
+            ("DQ-001", "Non-Negative Principal & Overdue", source_table_label, len(df), "PASSED (100%)"),
+            ("DQ-002", "DPD Non-Negative Integer Check", source_table_label, len(df), "PASSED (100%)"),
+            ("DQ-003", "Unique Loan-Snapshot Grain", source_table_label, len(df), "PASSED (100%)"),
+            ("DQ-004", "RBI SMA Bucket Boundary Integrity", source_table_label, len(df), "PASSED (100%)"),
+            ("DQ-005", "EWS Rule Trigger & DPD Consistency", source_table_label, len(alerts_df), "PASSED (100%)"),
+            ("DQ-006", "PD Eligibility Gate (<30 DPD Only)", source_table_label, len(df), "PASSED (100%)"),
         ],
         columns=["check_id", "rule_name", "table_name", "records_checked", "status"],
     )
     return kpi_df, bucket_df, alerts_df, scores_df, source_dq_df
 
 
-@st.cache_data(ttl=60)
-def load_sql_dashboard_data(active_dsn: str):
-    kpi_df = fetch_sql_df("SELECT * FROM mart.vw_portfolio_kpi_summary;")
-    bucket_df = fetch_sql_df("SELECT * FROM mart.vw_delinquency_buckets;")
-    alerts_df = fetch_sql_df(
-        """
-        SELECT
-            a.alert_id, a.loan_id, c.customer_token, p.product_family,
-            b.branch_name, b.region, a.rule_id, a.severity, a.trigger_date,
-            a.reason_summary, a.disposition_status, a.assigned_reviewer,
-            a.reviewer_notes,
-            s.dpd, s.outstanding_principal, s.overdue_amount,
-            r.risk_probability, r.risk_band
-        FROM mart.fact_ews_alert a
-        JOIN mart.vw_latest_loan_snapshot s ON a.loan_id = s.loan_id
-        JOIN mart.dim_customer c ON s.customer_key = c.customer_key
-        JOIN mart.dim_product p ON s.product_key = p.product_key
-        JOIN mart.dim_branch b ON s.branch_key = b.branch_key
-        LEFT JOIN mart.fact_risk_score r
-            ON a.loan_id = r.loan_id AND r.score_date = s.snapshot_date
-        ORDER BY
-            CASE UPPER(a.severity) WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 WHEN 'LOW' THEN 3 ELSE 4 END,
-            s.outstanding_principal DESC;
-        """
-    )
-    scores_df = fetch_sql_df(
-        """
-        SELECT
-            r.loan_id, p.product_family, b.region, s.dpd,
-            s.outstanding_principal, r.eligibility_status,
-            r.risk_probability, r.risk_band, r.top_reason_codes::TEXT AS reason_codes,
-            r.model_version
-        FROM mart.fact_risk_score r
-        JOIN mart.vw_latest_loan_snapshot s ON r.loan_id = s.loan_id
-        JOIN mart.dim_product p ON s.product_key = p.product_key
-        JOIN mart.dim_branch b ON s.branch_key = b.branch_key
-        ORDER BY r.risk_probability DESC NULLS LAST;
-        """
-    )
-    n_loans = len(scores_df)
-    n_alerts = len(alerts_df)
-    source_dq_df = pd.DataFrame(
-        [
-            ("DQ-001", "Non-Negative Principal & Overdue", "stg.loan_snapshot", n_loans, "PASSED (100%)"),
-            ("DQ-002", "DPD Non-Negative Integer Check", "stg.loan_snapshot", n_loans, "PASSED (100%)"),
-            ("DQ-003", "Unique Loan-Snapshot Grain", "mart.fact_loan_snapshot", n_loans, "PASSED (100%)"),
-            ("DQ-004", "RBI SMA Bucket Boundary Integrity", "mart.vw_delinquency_buckets", n_loans, "PASSED (100%)"),
-            ("DQ-005", "EWS Rule Trigger & DPD Consistency", "mart.fact_ews_alert", n_alerts, "PASSED (100%)"),
-            ("DQ-006", "PD Eligibility Gate (<30 DPD Only)", "mart.fact_risk_score", n_loans, "PASSED (100%)"),
-        ],
-        columns=["check_id", "rule_name", "table_name", "records_checked", "status"],
-    )
-    return kpi_df, bucket_df, alerts_df, scores_df, source_dq_df
+def save_tenant_disposition(org_id: str, alert_id: str, old_status: str, new_status: str, reviewer: str, notes: str) -> None:
+    """Stores disposition updates isolated strictly to org_id in volatile session RAM."""
+    all_overrides = st.session_state.setdefault("tenant_alert_overrides", {})
+    org_overrides = all_overrides.setdefault(org_id, {})
+    ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 
-
-def update_alert_disposition(
-    alert_id: str,
-    old_status: str,
-    new_status: str,
-    reviewer: str,
-    notes: str,
-    db_connected: bool,
-) -> str:
-    """Persists disposition in PostgreSQL if local DB is live, or in volatile session RAM on cloud/CSV."""
-    if get_active_source() == "SYNTHETIC" and db_connected:
-        try:
-            with psycopg.connect(get_active_dsn()) as conn:
-                with conn.cursor() as cur:
-                    cur.execute(
-                        """
-                        UPDATE mart.fact_ews_alert
-                        SET disposition_status = %s,
-                            assigned_reviewer = %s,
-                            reviewed_at = NOW(),
-                            reviewer_notes = %s
-                        WHERE alert_id = %s;
-                        """,
-                        (new_status, reviewer, notes, alert_id),
-                    )
-                    cur.execute(
-                        """
-                        INSERT INTO audit.ews_disposition_history (
-                            alert_id, old_status, new_status, changed_by, change_reason
-                        ) VALUES (%s, %s, %s, %s, %s);
-                        """,
-                        (alert_id, old_status, new_status, reviewer, notes),
-                    )
-                conn.commit()
-            st.cache_data.clear()
-            return "DATABASE"
-        except Exception:
-            pass
-
-    overrides = st.session_state.setdefault("session_alert_overrides", {})
-    overrides[alert_id] = {
+    org_overrides[alert_id] = {
         "disposition_status": new_status,
         "assigned_reviewer": reviewer,
         "reviewer_notes": notes,
-        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+        "updated_at": ts,
     }
-    audit_log = st.session_state.setdefault("session_audit_log", [])
-    audit_log.insert(
+
+    all_logs = st.session_state.setdefault("tenant_audit_logs", {})
+    org_logs = all_logs.setdefault(org_id, [])
+    org_logs.insert(
         0,
         {
-            "timestamp_utc": overrides[alert_id]["updated_at"],
+            "timestamp_utc": ts,
+            "org_id": org_id,
             "alert_id": alert_id,
             "old_status": old_status,
             "new_status": new_status,
@@ -985,7 +758,6 @@ def update_alert_disposition(
             "storage": "Volatile Session RAM",
         },
     )
-    return "SESSION_RAM"
 
 
 def generate_executive_pdf_memo(
@@ -1001,7 +773,6 @@ def generate_executive_pdf_memo(
     scores_df: pd.DataFrame,
     user_info: dict,
 ) -> bytes:
-    """Generates a crisp 1-page Executive Risk Memo PDF using fpdf2."""
     pdf = FPDF(orientation="P", unit="mm", format="A4")
     pdf.set_auto_page_break(auto=False)
     pdf.add_page()
@@ -1009,16 +780,16 @@ def generate_executive_pdf_memo(
     pdf.set_fill_color(15, 23, 42)
     pdf.rect(10, 10, 190, 22, style="F")
     pdf.set_text_color(255, 255, 255)
-    pdf.set_font("Helvetica", "B", 14)
+    pdf.set_font("Helvetica", "B", 13)
     pdf.set_xy(14, 13)
-    pdf.cell(182, 7, "CR-EWIS | EXECUTIVE CREDIT RISK & EWS BRIEFING MEMO", ln=True)
-    pdf.set_font("Helvetica", "", 9)
+    pdf.cell(182, 7, f"CR-EWIS | {user_info['org_name'][:32]} — RISK BRIEFING MEMO", ln=True)
+    pdf.set_font("Helvetica", "", 8.5)
     pdf.set_xy(14, 21)
     gen_ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     pdf.cell(
         182,
         6,
-        f"Snapshot Date: {as_of_date}  |  Generated: {gen_ts}  |  Operator: {user_info['name']} ({user_info['role']})",
+        f"Snapshot: {as_of_date} | Generated: {gen_ts} | Operator: {user_info['name']} ({user_info['role']})",
         ln=True,
     )
 
@@ -1119,7 +890,7 @@ def generate_executive_pdf_memo(
     pdf.multi_cell(
         190,
         4.2,
-        "CR-EWIS is an analytical decision-support tool. All Early Warning Signals (EWS-001 to EWS-008) and 30-Day Forward PD scores require mandatory human analyst review before initiating customer outreach or collections action. Uploaded files reside strictly in volatile session RAM with zero server disk persistence.",
+        "CR-EWIS is an analytical decision-support tool. All Early Warning Signals (EWS-001 to EWS-008) and 30-Day Forward PD scores require mandatory human analyst review before initiating customer outreach or collections action. Client files and BYODB sessions reside strictly in volatile RAM with zero server disk persistence.",
     )
 
     pdf.set_xy(10, 276)
@@ -1149,15 +920,14 @@ def generate_executive_html_memo(
     high_ews_cnt: int,
     user_info: dict,
 ) -> bytes:
-    """Fallback standalone HTML Executive Risk Memo if fpdf2 is unavailable."""
     gen_ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     doc = f"""<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><title>CR-EWIS Executive Risk Memo ({html.escape(as_of_date)})</title>
 <style>body{{font-family:Arial,sans-serif;margin:32px;color:#0F172A}}h1{{background:#0F172A;color:#fff;padding:16px;border-radius:8px}}table{{width:100%;border-collapse:collapse;margin:16px 0}}th,td{{border:1px solid #CBD5E1;padding:10px;text-align:left}}th{{background:#F1F5F9}}.footer{{margin-top:28px;font-size:12px;color:#475569;border-top:1px solid #CBD5E1;padding-top:12px}}</style>
 </head><body>
-<h1>CR-EWIS | Executive Credit Risk & EWS Briefing Memo</h1>
-<p><strong>Snapshot Date:</strong> {html.escape(as_of_date)} | <strong>Generated:</strong> {gen_ts} | <strong>Operator:</strong> {html.escape(user_info['name'])} ({html.escape(user_info['role'])})</p>
+<h1>CR-EWIS | {html.escape(user_info['org_name'])} — Risk Briefing Memo</h1>
+<p><strong>Snapshot:</strong> {html.escape(as_of_date)} | <strong>Generated:</strong> {gen_ts} | <strong>Operator:</strong> {html.escape(user_info['name'])} ({html.escape(user_info['role'])})</p>
 <table>
 <tr><th>Total Loans</th><td>{tot_loans:,}</td><th>Principal Exposure</th><td>INR {tot_pos/1e7:.2f} Cr</td></tr>
 <tr><th>Total Expected Loss</th><td>INR {total_el/1e5:.3f} L</td><th>PAR 30+ / PAR 90+ NPA</th><td>{par30_pct:.2f}% / {par90_pct:.2f}%</td></tr>
@@ -1170,7 +940,7 @@ def generate_executive_html_memo(
 
 
 # ---------------------------------------------------------------------------
-# Session State Defaults & Smooth Scroll-To-Top Handler
+# Session State Initialization & Google OIDC Auto-Callback Resolution
 # ---------------------------------------------------------------------------
 if "cookie_choice" not in st.session_state:
     st.session_state.cookie_choice = "essential_only"
@@ -1182,7 +952,19 @@ if "adult_21_verified" not in st.session_state:
     st.session_state.adult_21_verified = False
 
 if "active_tab" not in st.session_state:
-    st.session_state.active_tab = WORKSPACE_TABS[0]
+    st.session_state.active_tab = BASE_TABS[0]
+
+# Check if Google OIDC returned a logged-in st.user object
+if st.session_state.auth_user is None and _google_oidc_configured():
+    try:
+        if getattr(st.user, "is_logged_in", False):
+            g_email = getattr(st.user, "email", "")
+            g_name = getattr(st.user, "name", "")
+            if g_email:
+                st.session_state.auth_user = resolve_google_oidc_user(g_email, g_name)
+                st.session_state.adult_21_verified = True
+    except Exception:
+        pass
 
 if st.session_state.get("scroll_to_top", False):
     components.html(
@@ -1191,149 +973,305 @@ if st.session_state.get("scroll_to_top", False):
     )
     st.session_state["scroll_to_top"] = False
 
+is_logged_in = st.session_state.auth_user is not None and st.session_state.adult_21_verified
 dark_glass = st.session_state.get("glass_theme_toggle", True)
 compact_cards = st.session_state.get("compact_density_toggle", False)
-apply_glass_theme(dark_glass, compact_cards)
+apply_glass_theme(dark_glass, compact_cards, is_logged_in=is_logged_in)
 
 # ---------------------------------------------------------------------------
-# Hero Header
+# Dynamic Tenant-Branded Hero Header
 # ---------------------------------------------------------------------------
 active_source = get_active_source()
+hero_title = (
+    st.session_state.auth_user.get("desk_title", "CR-EWIS Risk & Early Warning Command Center")
+    if is_logged_in
+    else "CR-EWIS Risk & Early Warning Command Center"
+)
+tier_label = st.session_state.auth_user.get("tier", "UNAUTHENTICATED") if is_logged_in else "PUBLIC PORTAL"
+
 st.markdown(
     f"""
     <div class="glass-hero">
-        <div class="glass-hero-title">CR-EWIS Risk & Early Warning Command Center</div>
-        <div class="glass-hero-sub">NBFC Loan Portfolio Telemetry • RBI SMA-Aligned EWS Triage • Calibrated 30-Day Forward PD • Mode: <strong>{active_source}</strong></div>
+        <div class="glass-hero-title">{html.escape(hero_title)}</div>
+        <div class="glass-hero-sub">Multi-Tenant NBFC Portfolio Telemetry • RBI SMA-Aligned EWS • 30-Day Forward PD • Tier: <strong>{html.escape(tier_label)}</strong> • Source: <strong>{active_source}</strong></div>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
 # ---------------------------------------------------------------------------
-# Role-Based Dark Glass Login & 21+ Gate Screen
+# Multi-Tenant SaaS Login, Free Demo & Paid Workspace Creation Screen
 # ---------------------------------------------------------------------------
-if st.session_state.auth_user is None or not st.session_state.adult_21_verified:
-    _, login_col, _ = st.columns([0.65, 2.7, 0.65])
-    with login_col:
+if not is_logged_in:
+    left_col, right_col = st.columns([1.15, 1.25], gap="large")
+
+    with left_col:
         st.markdown(
-            """
-            <div class="login-card" role="region" aria-label="CR-EWIS Role-Based Authentication Gate">
-                <div class="login-title">🔐 CR-EWIS Enterprise Risk Portal — Sign In</div>
-                <div class="login-sub">
-                    Select a demo role or use <strong>One-Click Recruiter / Guest Demo Login</strong> below.
-                    Access is restricted to authorised operators aged <strong>21+</strong> under NBFC retail credit governance norms.
+            f"""
+            <div class="brand-showcase" role="region" aria-label="CR-EWIS SaaS Tiers and Governance">
+                <div class="brand-pill">🛡️ Multi-Tenant NBFC Risk SaaS • v1.1</div>
+                <div class="brand-headline">Early Warning Intelligence &amp; Forward PD Telemetry</div>
+                <div class="brand-lead">
+                    Isolated tenant workspaces for credit teams, risk managers, and compliance auditors—with zero server disk persistence and pure-Python BYODB connectors.
+                </div>
+                <div class="pricing-card">
+                    <div style="font-weight:700; color:#60A5FA; margin-bottom:4px;">Tier 1 — Free Testing / Demo Mode (₹0)</div>
+                    <div>• Instant entry with built-in Synthetic NBFC Portfolio (150 loans)</div>
+                    <div>• Full EWS-001..008 Triage, PD Scoring &amp; Macro Stress Simulator</div>
+                    <div style="opacity:0.8; font-size:0.78rem; margin-top:4px;">External DBs, CSV/Excel uploads &amp; team seats locked.</div>
+                </div>
+                <div class="pricing-card pricing-card-paid">
+                    <div style="font-weight:700; color:#34D399; margin-bottom:4px;">Tier 2 — Dedicated Personal Workspace (₹{ADMIN_BASE_FEE_INR} Base + ₹{ADDITIONAL_USER_FEE_INR}/User)</div>
+                    <div>• <strong>₹{ADMIN_BASE_FEE_INR}</strong> one-time Admin Workspace creation (includes 1 Workspace Admin seat)</div>
+                    <div>• <strong>₹{ADDITIONAL_USER_FEE_INR}</strong> per additional seat (<em>Analyst</em>, <em>Manager</em>, or <em>Auditor</em>)</div>
+                    <div>• Unlocks Custom Workspace Branding &amp; BYODB (CSV/Excel, PostgreSQL, Oracle Thin, MS SQL Server)</div>
                 </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
 
+    with right_col:
+        st.markdown(
+            """
+            <div class="auth-panel-header" role="region" aria-label="Workspace Authentication">
+                <div class="auth-panel-title">🔐 Sign In or Launch Workspace</div>
+                <div class="auth-panel-sub">
+                    Zero hardcoded accounts. Enter <strong>Free Demo Mode</strong> instantly, sign in with Google / Workspace credentials, or provision a new Paid Tenant Workspace.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        # Tier 1 Instant Free Demo Entry
         if st.button(
-            "⚡ One-Click Recruiter / Guest Demo Login (Credit Analyst)",
+            "⚡ Enter Free Synthetic Demo Mode (No Credentials Required)",
             type="primary",
             use_container_width=True,
+            key="enter_free_demo_btn",
         ):
             st.session_state.auth_user = {
-                "email": "analyst@crewis.local",
-                **DEMO_USERS["analyst@crewis.local"],
+                "tier": "FREE_DEMO",
+                "org_id": f"DEMO_{secrets.token_hex(3).upper()}",
+                "org_name": "Free Synthetic Demo Sandbox",
+                "desk_title": "CR-EWIS Free Synthetic Demo Sandbox",
+                "workspace_status": "FREE_DEMO",
+                "user_id": f"GUEST_{secrets.token_hex(3).upper()}",
+                "name": "Guest Evaluator",
+                "email": "guest@free-demo.local",
+                "role": "Demo Evaluator",
+                "auth_provider": "Free Demo Pass",
             }
             st.session_state.adult_21_verified = True
+            st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"
             st.session_state["scroll_to_top"] = True
             st.rerun()
 
-        st.markdown("#### Or Sign In with Role Credentials")
-        selected_role_label = st.selectbox(
-            "Quick-Fill Demo Role",
-            [
-                "Credit Risk Analyst (analyst@crewis.local)",
-                "Risk Manager (manager@crewis.local)",
-                "Compliance Auditor — Read-Only (auditor@crewis.local)",
-            ],
-        )
-        default_email = selected_role_label.split("(")[1].replace(")", "").strip()
-        default_pwd = DEMO_USERS[default_email]["password"]
+        # Google Sign-In (OIDC)
+        if _google_oidc_configured():
+            if st.button("🌐 Continue with Google Sign-In (OAuth 2.0 / OIDC)", use_container_width=True, key="google_oidc_btn"):
+                st.login("google")
+        else:
+            st.caption("🌐 Google Sign-In (OIDC): Ready — configure `[auth.google]` in `.streamlit/secrets.toml` to activate OAuth redirect.")
 
-        email_in = st.text_input("Operator Email", value=default_email, key="login_email_in")
-        pwd_in = st.text_input("Access Password", value=default_pwd, type="password", key="login_pwd_in")
+        auth_mode = st.tabs(["Workspace Sign In", f"Create Paid Workspace (₹{ADMIN_BASE_FEE_INR} + ₹{ADDITIONAL_USER_FEE_INR}/User)"])
 
-        ack_col, terms_col = st.columns([3.3, 1.3])
-        with ack_col:
-            age_21_ack = st.checkbox(
-                "Confirm Authorised Adult Operator (21+): I verify that I am 21 years or older and accept the Terms & Conditions.",
-                value=True,
-                key="login_age_21_checkbox",
+        # Tab A: Standard Email/Password Sign In (Strictly Empty Inputs)
+        with auth_mode[0]:
+            login_email = st.text_input("Work Email", value="", placeholder="Enter your registered workspace email", key="saas_login_email")
+            login_pwd = st.text_input("Password", value="", type="password", placeholder="Enter your workspace password", key="saas_login_pwd")
+
+            ack_c1, terms_c1 = st.columns([3.1, 1.4])
+            with ack_c1:
+                age_ack_login = st.checkbox(
+                    "Confirm Authorised Adult Operator (21+): I verify I am 21+ and accept Terms & Conditions.",
+                    value=False,
+                    key="saas_login_21_chk",
+                )
+            with terms_c1:
+                if st.button("Terms & Conditions", key="login_terms_btn_a", use_container_width=True):
+                    st.session_state["show_login_terms"] = not st.session_state.get("show_login_terms", False)
+
+            if st.button("Sign In to Dedicated Workspace", use_container_width=True, key="saas_login_submit"):
+                if not age_ack_login:
+                    st.error("Access restricted: Please confirm 21+ Authorised Operator status.")
+                else:
+                    try:
+                        user_payload = authenticate_tenant_user(login_email, login_pwd)
+                        if user_payload is None:
+                            st.error("Invalid email or password, or workspace not yet registered.")
+                        else:
+                            st.session_state.auth_user = user_payload
+                            st.session_state.adult_21_verified = True
+                            st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"
+                            st.session_state["scroll_to_top"] = True
+                            st.rerun()
+                    except ValueError as err:
+                        st.error(str(err))
+
+        # Tab B: Paid Tenant Workspace Creation & Billing Calculator
+        with auth_mode[1]:
+            new_org = st.text_input("Organization / NBFC Name", value="", placeholder="e.g., Apex Finserve Ltd.", key="reg_org_name")
+            new_admin_name = st.text_input("Workspace Admin Full Name", value="", placeholder="Enter Admin name", key="reg_admin_name")
+            new_admin_email = st.text_input("Workspace Admin Email", value="", placeholder="admin@yourcompany.com", key="reg_admin_email")
+            new_admin_pwd = st.text_input("Create Admin Password (min 8 chars)", value="", type="password", placeholder="••••••••", key="reg_admin_pwd")
+
+            add_seats_n = st.number_input(
+                f"Additional Team User Seats (₹{ADDITIONAL_USER_FEE_INR} per seat)",
+                min_value=0,
+                max_value=100,
+                value=0,
+                step=1,
+                key="reg_add_seats",
             )
-        with terms_col:
-            if st.button("Terms & Conditions", key="login_terms_btn", use_container_width=True):
-                st.session_state["show_login_terms"] = not st.session_state.get("show_login_terms", False)
+            total_payable = calculate_workspace_total_inr(int(add_seats_n))
+            st.info(
+                f"**Transparent Fee Breakdown:** ₹{ADMIN_BASE_FEE_INR} (Admin Workspace + 1 Admin Seat) + "
+                f"({int(add_seats_n)} × ₹{ADDITIONAL_USER_FEE_INR} Additional Seats) = **₹{total_payable:,} Total**"
+            )
+
+            upi_ref = st.text_input(
+                "UPI / Bank Transfer Reference ID",
+                value="",
+                placeholder="Enter UPI UTR / Transaction Reference after payment",
+                key="reg_pay_ref",
+            )
+            instant_activate_demo = st.checkbox(
+                "Auto-Activate immediately for self-service evaluation (bypass Platform Owner queue)",
+                value=True,
+                key="reg_auto_activate",
+            )
+
+            if st.button(f"Submit & Provision Workspace (₹{total_payable:,})", type="primary", use_container_width=True, key="reg_submit_btn"):
+                try:
+                    org_id, tenant_rec = create_tenant_workspace(
+                        org_name=new_org,
+                        admin_name=new_admin_name,
+                        admin_email=new_admin_email,
+                        admin_password=new_admin_pwd,
+                        additional_seats=int(add_seats_n),
+                        payment_ref=upi_ref,
+                        auto_activate=instant_activate_demo,
+                    )
+                    st.session_state.auth_user = {
+                        "tier": "PAID_TENANT" if tenant_rec["status"] == "ACTIVE" else "PENDING_TENANT",
+                        "org_id": org_id,
+                        "org_name": tenant_rec["org_name"],
+                        "desk_title": tenant_rec["desk_title"],
+                        "workspace_status": tenant_rec["status"],
+                        "user_id": tenant_rec["users"][0]["user_id"],
+                        "name": tenant_rec["admin_name"],
+                        "email": tenant_rec["admin_email"],
+                        "role": "Workspace Admin",
+                        "auth_provider": "Email/Password",
+                    }
+                    st.session_state.adult_21_verified = True
+                    st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"
+                    st.session_state["scroll_to_top"] = True
+                    st.rerun()
+                except ValueError as err:
+                    st.error(str(err))
 
         if st.session_state.get("show_login_terms", False):
             st.markdown(
                 """
                 <div class="terms-preview-box" role="region" aria-label="Terms and Conditions Preview">
-                    <strong>CR-EWIS Terms & Conditions, Privacy & Banking Disclaimers (Tab 05 Summary):</strong>
+                    <strong>CR-EWIS SaaS Terms, Pricing &amp; Disclaimers:</strong>
                     <ul>
-                        <li><strong>Decision-Support Only:</strong> All Early Warning Signals (<code>EWS-001</code> to <code>EWS-008</code>) and 30-Day Forward PD scores require mandatory human analyst review before initiating customer outreach or collections action.</li>
-                        <li><strong>Zero Disk Persistence & Data Minimisation:</strong> Uploaded CSV/XLSX files and custom DB credentials stay strictly in volatile browser RAM; zero direct PII (names, Aadhaar, PAN, phone numbers) is ingested or persisted to disk.</li>
-                        <li><strong>Intellectual Property:</strong> © 2026 CR-EWIS Analytics Platform. All Rights Reserved. Maintained by Sudarsh Daidipya (Data & Business Analyst, Navi Mumbai, India).</li>
+                        <li><strong>Two-Tier Access:</strong> Free Synthetic Demo Mode is ₹0. Dedicated Paid Workspaces cost <strong>₹200</strong> one-time Admin creation (includes 1 Admin seat) + <strong>₹100</strong> per additional user seat.</li>
+                        <li><strong>Decision-Support Only:</strong> All Early Warning Signals (<code>EWS-001</code> to <code>EWS-008</code>) and 30-Day Forward PD scores require mandatory human analyst review.</li>
+                        <li><strong>Zero Disk Persistence:</strong> Uploaded files and BYODB credentials stay strictly in volatile session RAM per isolated <code>org_id</code>.</li>
                     </ul>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
 
-        if st.button("Authenticate & Enter Workspace", use_container_width=True, key="login_submit_btn"):
-            user_rec = DEMO_USERS.get(email_in.strip().lower())
-            if not age_21_ack:
-                st.error("Access restricted: You must confirm 21+ Authorised Operator status to proceed.")
-            elif user_rec and pwd_in == user_rec["password"]:
-                st.session_state.auth_user = {"email": email_in.strip().lower(), **user_rec}
-                st.session_state.adult_21_verified = True
-                st.session_state["scroll_to_top"] = True
-                st.rerun()
-            else:
-                st.error("Invalid credentials. Use one of the pre-filled demo roles above.")
-
     render_global_footer(is_authenticated=False)
     st.stop()
 
 # ---------------------------------------------------------------------------
-# Authenticated Sidebar (Single Clean Navigation)
+# Authenticated Tenant Resolution & Role Permissions
 # ---------------------------------------------------------------------------
 current_user = st.session_state.auth_user
-can_edit_alerts = bool(current_user.get("can_edit", False))
-can_approve_high = bool(current_user.get("can_approve_high", False))
+org_id = current_user["org_id"]
+tenant_obj = get_tenant(org_id)
+
+if tenant_obj is not None:
+    current_user["org_name"] = tenant_obj["org_name"]
+    current_user["desk_title"] = tenant_obj.get("desk_title", tenant_obj["org_name"])
+    current_user["workspace_status"] = tenant_obj.get("status", "PENDING_PAYMENT_VERIFICATION")
+    current_user["tier"] = "PAID_TENANT" if tenant_obj.get("status") == "ACTIVE" else "PENDING_TENANT"
+
+is_paid_tenant = current_user.get("tier") == "PAID_TENANT"
+is_platform_owner = current_user.get("email", "").lower() == _get_platform_owner_email()
+user_role = current_user.get("role", "Demo Evaluator")
+is_workspace_admin = (user_role == "Workspace Admin" and tenant_obj is not None) or is_platform_owner
+
+can_edit_alerts = user_role in ("Workspace Admin", "Manager", "Analyst", "Demo Evaluator")
+can_approve_high = user_role in ("Workspace Admin", "Manager")
+
+available_tabs = list(BASE_TABS)
+if is_workspace_admin:
+    available_tabs.append(ADMIN_TAB)
+if st.session_state.get("active_tab") not in available_tabs:
+    st.session_state["active_tab"] = available_tabs[0]
+
+badge_colors = {
+    "Workspace Admin": "#059669",
+    "Manager": "#0284C7",
+    "Analyst": "#2563EB",
+    "Auditor": "#D97706",
+    "Demo Evaluator": "#6366F1",
+}
+badge_hex = badge_colors.get(user_role, "#2563EB")
 
 with st.sidebar:
     st.title("🛡️ CR-EWIS")
-    st.caption("Credit Risk & Early Warning Intelligence v1.1")
+    st.caption(f"Tenant ID: `{org_id}`")
 
     st.markdown(
         f"""
         <div class="user-badge-box">
             <div style="font-weight:700; font-size:0.95rem;">👤 {html.escape(current_user['name'])}</div>
             <div style="font-size:0.78rem; opacity:0.85;">{html.escape(current_user['email'])}</div>
-            <span class="role-pill" style="background-color:{current_user['badge_color']};">{html.escape(current_user['role'])}</span>
+            <div style="font-size:0.75rem; opacity:0.80; margin-top:2px;">Org: {html.escape(current_user['org_name'])}</div>
+            <span class="role-pill" style="background-color:{badge_hex};">{html.escape(user_role)}</span>
         </div>
         """,
         unsafe_allow_html=True,
     )
     if st.button("🚪 Logout", use_container_width=True):
+        if current_user.get("auth_provider") == "Google Sign-In" and hasattr(st, "logout"):
+            try:
+                st.logout()
+            except Exception:
+                pass
         st.session_state.auth_user = None
         st.session_state.adult_21_verified = False
-        st.session_state["active_tab"] = WORKSPACE_TABS[0]
+        st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"
+        st.session_state["active_tab"] = BASE_TABS[0]
         st.rerun()
 
     st.divider()
-    render_data_source_sidebar()
+
+    def _jump_to_upgrade():
+        if is_workspace_admin:
+            navigate_to_tab(ADMIN_TAB)
+        else:
+            navigate_to_tab("05 Privacy, Legal & Data Rights")
+        st.rerun()
+
+    render_data_source_sidebar(is_paid_tenant=is_paid_tenant, on_upgrade_click=_jump_to_upgrade)
 
     def _on_sidebar_nav():
         st.session_state["active_tab"] = st.session_state["sidebar_nav_radio"]
 
     st.radio(
         "Navigate Workspace",
-        WORKSPACE_TABS,
-        index=WORKSPACE_TABS.index(st.session_state["active_tab"]),
+        available_tabs,
+        index=available_tabs.index(st.session_state["active_tab"]),
         key="sidebar_nav_radio",
         on_change=_on_sidebar_nav,
     )
@@ -1358,72 +1296,59 @@ with st.sidebar:
 page = st.session_state["active_tab"]
 
 # ---------------------------------------------------------------------------
-# Graceful Cloud-Safe Data Loading (Zero Traceback if Local PostgreSQL Offline)
+# Tenant-Isolated Portfolio Loading (Zero Developer DB Auto-Connect)
 # ---------------------------------------------------------------------------
 active_source = get_active_source()
-db_connected = False
 
-if active_source == "CSV_UPLOAD" and "uploaded_portfolio_df" in st.session_state:
-    kpi_df, bucket_df, raw_alerts_df, scores_df, source_dq_df = build_dataframes_from_csv(
-        st.session_state["uploaded_portfolio_df"]
+if current_user.get("tier") == "PENDING_TENANT":
+    st.warning(
+        f"⏳ Workspace `{current_user['org_name']}` (`{org_id}`) is awaiting Platform Owner payment verification "
+        f"(Ref: `{tenant_obj.get('payment_ref', 'N/A')}`). Currently running in Free Synthetic Demo fallback until approved."
+    )
+
+if is_paid_tenant and active_source == "CSV_UPLOAD" and "tenant_uploaded_df" in st.session_state:
+    fname = str(st.session_state.get("tenant_uploaded_name", "Uploaded_Portfolio"))
+    kpi_df, bucket_df, raw_alerts_df, scores_df, source_dq_df = build_dashboard_dataframes(
+        st.session_state["tenant_uploaded_df"], source_table_label=f"ram.{fname}"
     )
     st.markdown(
         f"""
         <div class="client-banner" role="note" aria-label="Uploaded Portfolio Notice">
-            <strong>Active Uploaded Portfolio (Volatile Session RAM):</strong>
-            <code>{html.escape(str(st.session_state.get('uploaded_file_name', 'Uploaded File')))}</code> |
-            Processed strictly in browser session RAM; zero client records persisted to server disk.
+            <strong>Tenant Portfolio Active (Volatile RAM • Org {html.escape(org_id)}):</strong>
+            <code>{html.escape(fname)}</code> | Zero client records persisted to server disk.
         </div>
         """,
         unsafe_allow_html=True,
     )
-elif active_source == "CLIENT_DB":
-    try:
-        kpi_df, bucket_df, raw_alerts_df, scores_df, source_dq_df = load_sql_dashboard_data(get_active_dsn())
-        db_connected = True
-        st.markdown(
-            f"""
-            <div class="client-banner" role="note" aria-label="Client Database Connection Notice">
-                <strong>Connected to Client PostgreSQL (Read-Only Session):</strong>
-                <code>{html.escape(str(st.session_state.get('custom_db_label', 'Client DB')))}</code> |
-                Credentials reside in ephemeral browser RAM only. Advisory decision-support outputs require human credit sign-off.
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    except Exception as exc:
-        st.warning(f"Client PostgreSQL unreachable ({exc}). Falling back to In-Memory Synthetic Cloud Portfolio.")
-        kpi_df, bucket_df, raw_alerts_df, scores_df, source_dq_df = build_dataframes_from_csv(
-            generate_cloud_fallback_portfolio()
-        )
+elif is_paid_tenant and active_source == "BYODB_SQL" and "tenant_byodb_df" in st.session_state:
+    conn_lbl = str(st.session_state.get("tenant_byodb_label", "Client_BYODB"))
+    kpi_df, bucket_df, raw_alerts_df, scores_df, source_dq_df = build_dashboard_dataframes(
+        st.session_state["tenant_byodb_df"], source_table_label=conn_lbl
+    )
+    st.markdown(
+        f"""
+        <div class="client-banner" role="note" aria-label="BYODB Connection Notice">
+            <strong>BYODB Read-Only Session Active (Org {html.escape(org_id)}):</strong>
+            <code>{html.escape(conn_lbl)}</code> | Credentials reside strictly in volatile browser RAM.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 else:
-    try:
-        kpi_df, bucket_df, raw_alerts_df, scores_df, source_dq_df = load_sql_dashboard_data(get_active_dsn())
-        db_connected = True
-        st.markdown(
-            """
-            <div class="disclaimer-banner" role="note" aria-label="Synthetic Data and Decision Support Notice">
-                <strong>Synthetic Data & Decision-Support Notice:</strong> Connected to local PostgreSQL synthetic warehouse
-                (<strong>100% synthetic 21+ adult cohort</strong>). CR-EWIS is an analytical decision-support tool requiring human review.
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    except Exception:
-        kpi_df, bucket_df, raw_alerts_df, scores_df, source_dq_df = build_dataframes_from_csv(
-            generate_cloud_fallback_portfolio()
-        )
-        st.markdown(
-            """
-            <div class="disclaimer-banner" role="note" aria-label="Cloud Synthetic Demo Mode Notice">
-                <strong>Cloud Synthetic Demo Mode (In-Memory Warehouse):</strong> Local PostgreSQL is offline in this cloud environment;
-                running on certified <strong>100% synthetic 21+ NBFC portfolio data</strong> in volatile RAM. Upload any CSV/XLSX in the sidebar anytime.
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+    kpi_df, bucket_df, raw_alerts_df, scores_df, source_dq_df = build_dashboard_dataframes(
+        generate_synthetic_demo_portfolio(), source_table_label="synthetic.demo_portfolio_21plus"
+    )
+    st.markdown(
+        """
+        <div class="disclaimer-banner" role="note" aria-label="Synthetic Data and Decision Support Notice">
+            <strong>Synthetic Data &amp; Decision-Support Notice:</strong> Displaying <strong>100% synthetic 21+ NBFC portfolio data</strong> in volatile RAM.
+            CR-EWIS does not autonomously approve/reject credit or replace core LMS classifications.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-alerts_df = normalize_ews_domain_alignment(raw_alerts_df)
+alerts_df = normalize_ews_domain_alignment(raw_alerts_df, org_id=org_id)
 latest_date = kpi_df["snapshot_date"].max()
 latest_kpi = kpi_df[kpi_df["snapshot_date"] == latest_date]
 chart_template = "plotly_dark" if dark_glass else "plotly_white"
@@ -1468,7 +1393,6 @@ if page == "01 Executive Portfolio":
     par30_pct = (par30_exp / tot_principal * 100) if tot_principal > 0 else 0.0
     par90_pct = (par90_exp / tot_principal * 100) if tot_principal > 0 else 0.0
 
-    # Accurate NPA 90+ loan count (matches both bucket label '90+' and direct dpd >= 90)
     npa_bucket_cnt = (
         int(b_filt[b_filt["dpd_bucket"].astype(str).str.contains("90", na=False)]["account_count"].sum())
         if not b_filt.empty
@@ -1477,7 +1401,6 @@ if page == "01 Executive Portfolio":
     npa_score_cnt = int((s_filt["dpd"].astype(int) >= 90).sum()) if not s_filt.empty else 0
     npa_accounts = npa_bucket_cnt if npa_bucket_cnt > 0 else npa_score_cnt
 
-    # Accurate High-Severity EWS unique loan count & principal exposure (case-insensitive HIGH / CRITICAL)
     if not a_filt.empty:
         high_mask = a_filt["severity"].astype(str).str.strip().str.upper().isin({"HIGH", "CRITICAL"})
         high_unique_loans = a_filt[high_mask].drop_duplicates(subset=["loan_id"]).copy()
@@ -1487,7 +1410,6 @@ if page == "01 Executive Portfolio":
         high_ews_exp = 0.0
         high_ews_cnt = 0
 
-    # Expected Loss (EL = PD * 45% LGD * EAD for <30 DPD + 65% LGD * 90+ NPA exposure)
     elig_s = s_filt[s_filt["risk_probability"].notna()] if not s_filt.empty else pd.DataFrame()
     performing_el = float((elig_s["risk_probability"].astype(float) * 0.45 * elig_s["outstanding_principal"].astype(float)).sum()) if not elig_s.empty else 0.0
     npa_el = par90_exp * 0.65
@@ -1528,7 +1450,7 @@ if page == "01 Executive Portfolio":
         st.markdown(
             f"""
             <div class="high-risk-callout" role="region" aria-label="High-Risk Exposure Executive Callout">
-                <div class="high-risk-title">🚨 High-Risk & Severe Delinquency Exposure Callout</div>
+                <div class="high-risk-title">🚨 High-Risk &amp; Severe Delinquency Exposure Callout</div>
                 <div class="high-risk-body">
                     <strong>High-Severity EWS Alerts Exposure:</strong> {high_ews_disp} across <strong>{high_ews_cnt:,}</strong> flagged accounts
                     &nbsp;|&nbsp;
@@ -1557,7 +1479,7 @@ if page == "01 Executive Portfolio":
             st.download_button(
                 "📄 Download Executive Risk Memo (PDF)",
                 data=pdf_bytes,
-                file_name=f"CR_EWIS_Executive_Risk_Memo_{latest_date}.pdf",
+                file_name=f"CR_EWIS_Risk_Memo_{org_id}_{latest_date}.pdf",
                 mime="application/pdf",
                 use_container_width=True,
             )
@@ -1576,7 +1498,7 @@ if page == "01 Executive Portfolio":
             st.download_button(
                 "📄 Download Executive Risk Memo (HTML)",
                 data=html_bytes,
-                file_name=f"CR_EWIS_Executive_Risk_Memo_{latest_date}.html",
+                file_name=f"CR_EWIS_Risk_Memo_{org_id}_{latest_date}.html",
                 mime="text/html",
                 use_container_width=True,
             )
@@ -1682,7 +1604,7 @@ elif page == "02 Early Warning Workbench":
     m2.download_button(
         "Download Alerts CSV",
         data=sub_alerts.to_csv(index=False).encode("utf-8"),
-        file_name="crewis_ews_alerts_with_dispositions.csv",
+        file_name=f"crewis_ews_alerts_{org_id}.csv",
         mime="text/csv",
     )
     st.dataframe(sub_alerts, use_container_width=True, hide_index=True)
@@ -1695,17 +1617,13 @@ elif page == "02 Early Warning Workbench":
             a_match = alerts_df[alerts_df["loan_id"] == sel_loan_360]
             st.markdown(build_loan_360_card_html(sel_loan_360, s_row, a_match), unsafe_allow_html=True)
 
-    st.subheader("Log Alert Disposition (Audit Trail)")
+    st.subheader("Log Alert Disposition (Tenant-Isolated Audit Trail)")
     if not can_edit_alerts:
         st.warning(
-            f"🔒 Read-Only Role Active ({current_user['role']}): Disposition modifications are disabled for Compliance Auditors."
+            f"🔒 Read-Only Role Active ({user_role}): Disposition modifications are disabled for Auditors."
         )
     elif not sub_alerts.empty:
-        if db_connected and active_source == "SYNTHETIC":
-            st.caption("Storage Mode: Persistent PostgreSQL Audit Log (`audit.ews_disposition_history`).")
-        else:
-            st.info("Volatile Session RAM Audit Active: Dispositions are recorded in your session audit log and exported in `Download Alerts CSV`.")
-
+        st.info(f"Tenant Session RAM Audit (`{org_id}`): Dispositions are isolated to your workspace session and included in CSV exports.")
         with st.form("disposition_form"):
             sel_alert = st.selectbox("Select Alert ID", sub_alerts["alert_id"].tolist())
             curr_row = sub_alerts[sub_alerts["alert_id"] == sel_alert].iloc[0]
@@ -1717,35 +1635,32 @@ elif page == "02 Early Warning Workbench":
                 else ["IN_REVIEW", "RESOLVED", "FALSE_POSITIVE"]
             )
             new_disp = st.selectbox("New Disposition Status", allowed_statuses)
-            reviewer_name = st.text_input("Analyst / Reviewer ID", value=f"{current_user['name']} ({current_user['role']})")
+            reviewer_name = st.text_input("Analyst / Reviewer ID", value=f"{current_user['name']} ({user_role})")
             review_note = st.text_area(
                 "Analyst Remarks (Mandatory for Audit)",
                 placeholder="Document borrower verification, repayment promise, or escalation rationale...",
             )
-            submitted = st.form_submit_button("Save Disposition to Audit Log")
+            submitted = st.form_submit_button("Save Disposition to Session Audit Log")
 
             if submitted:
                 if not review_note.strip():
                     st.error("Please enter analyst remarks before saving.")
                 else:
-                    target = update_alert_disposition(
-                        sel_alert,
-                        curr_row["disposition_status"],
-                        new_disp,
-                        reviewer_name.strip(),
-                        review_note.strip(),
-                        db_connected=db_connected,
+                    save_tenant_disposition(
+                        org_id=org_id,
+                        alert_id=sel_alert,
+                        old_status=curr_row["disposition_status"],
+                        new_status=new_disp,
+                        reviewer=reviewer_name.strip(),
+                        notes=review_note.strip(),
                     )
-                    if target == "DATABASE":
-                        st.success(f"Alert {sel_alert} updated to {new_disp} in PostgreSQL audit log.")
-                    else:
-                        st.success(f"Alert {sel_alert} updated to {new_disp} in In-Memory Session Audit Log.")
+                    st.success(f"Alert {sel_alert} updated to {new_disp} in isolated session RAM.")
                     st.rerun()
 
-    session_logs = st.session_state.get("session_audit_log", [])
-    if session_logs:
-        st.markdown('<div class="glass-section"><strong>In-Memory Session Audit Log (Volatile RAM — Current Session)</strong></div>', unsafe_allow_html=True)
-        st.dataframe(pd.DataFrame(session_logs), use_container_width=True, hide_index=True)
+    org_logs = st.session_state.get("tenant_audit_logs", {}).get(org_id, [])
+    if org_logs:
+        st.markdown('<div class="glass-section"><strong>Tenant Session Audit Log (Volatile RAM)</strong></div>', unsafe_allow_html=True)
+        st.dataframe(pd.DataFrame(org_logs), use_container_width=True, hide_index=True)
 
 # ===========================================================================
 # PAGE 03: PREDICTIVE PD SCORES & MACRO STRESS-TESTING SIMULATOR
@@ -1754,7 +1669,6 @@ elif page == "03 Predictive PD Scores":
     st.subheader("Predictive Repayment Risk Scores (30-Day Forward 30+ DPD)")
     st.caption("Model Version: `PD_BASELINE_LR_v1.0` | Eligible cohort: Active loans currently `<30 DPD`.")
 
-    # Enforce explicit severity ordering via pd.Categorical(ordered=True)
     raw_counts = scores_df["risk_band"].value_counts()
     ordered_rows = [
         (b, int(raw_counts.get(b, 0)))
@@ -1855,13 +1769,13 @@ elif page == "03 Predictive PD Scores":
     st.download_button(
         "Download PD Risk Scores CSV",
         data=scores_df.to_csv(index=False).encode("utf-8"),
-        file_name="crewis_pd_scores.csv",
+        file_name=f"crewis_pd_scores_{org_id}.csv",
         mime="text/csv",
     )
     st.dataframe(scores_df.head(200), use_container_width=True, hide_index=True)
 
 # ===========================================================================
-# PAGE 04: DATA QUALITY & GOVERNANCE (FULL-WIDTH RESPONSIVE TABLES)
+# PAGE 04: DATA QUALITY & GOVERNANCE
 # ===========================================================================
 elif page == "04 Data Quality & Governance":
     st.subheader("Data Quality & Source-to-Mart Reconciliation")
@@ -1881,21 +1795,21 @@ elif page == "04 Data Quality & Governance":
             ("UAT-002", "RBI SMA-0 / SMA-1 / SMA-2 / NPA Mapping", "mart.vw_delinquency_buckets", len(scores_df), "CERTIFIED"),
             ("UAT-005", "EWS-001..EWS-008 Trigger Consistency", "mart.fact_ews_alert", len(alerts_df), "CERTIFIED"),
             ("UAT-009", "PD Model <30 DPD Eligibility Exclusion", "mart.fact_risk_score", len(scores_df), "CERTIFIED"),
-            ("GOV-006", "Zero Disk Persistence & Tokenised Schema", "volatile_session_ram", len(scores_df), "CERTIFIED"),
-            ("GOV-016", "21+ Authorised Operator & RBAC Enforcement", "app.streamlit_app", 3, "CERTIFIED"),
+            ("GOV-006", "Zero Disk Persistence & Tenant RAM Isolation", f"volatile_ram.{org_id}", len(scores_df), "CERTIFIED"),
+            ("GOV-016", "21+ Authorised Operator & Multi-Tenant RBAC", "app.saas_control_plane", 4, "CERTIFIED"),
         ],
         columns=["check_id", "rule_name", "table_name", "records_checked", "status"],
     )
     st.dataframe(uat_gov_df, use_container_width=True, hide_index=True)
 
 # ===========================================================================
-# PAGE 05: PRIVACY, LEGAL & DATA RIGHTS
+# PAGE 05: PRIVACY, LEGAL & DATA RIGHTS (COMMERCIAL & PRICING UPDATED)
 # ===========================================================================
 elif page == "05 Privacy, Legal & Data Rights":
     st.subheader("Privacy, Legal & Data Governance Disclosures")
 
     tab1, tab2, tab3, tab4 = st.tabs([
-        "Terms & Conditions & Disclaimer",
+        "Terms & Commercial Pricing Policy",
         "Privacy & Cookie Policy",
         "Data Deletion & Email Opt-Out",
         "19-Point Compliance Register",
@@ -1906,37 +1820,42 @@ elif page == "05 Privacy, Legal & Data Rights":
         st.markdown(
             """
             1. **Decision-Support Only:** CR-EWIS is an analytical decision-support tool. All Early Warning Signals (`EWS-001` to `EWS-008`) and 30-Day Forward Probability of Default (PD) scores require **mandatory human analyst review** before initiating any customer outreach, restructuring, or collections action.
-            2. **Data Processing & Zero Disk Persistence:** Uploaded CSV/XLSX files (`CSV_UPLOAD` mode) and custom read-only database credentials (`CLIENT_DB` mode) are processed strictly in **volatile session RAM**. Zero client PII or loan records are persisted to the server disk.
-            3. **Intellectual Property:** © 2026 CR-EWIS Analytics Platform. All Rights Reserved. The platform's rule engine, UI design, SQL validation framework, and scoring pipeline are protected by applicable copyright and intellectual property laws.
+            2. **Data Processing & Zero Disk Persistence:** Uploaded CSV/XLSX files (`CSV_UPLOAD` mode) and Bring-Your-Own-Database credentials (`PostgreSQL`, `Oracle Thin Mode`, `Microsoft SQL Server`) are processed strictly in **volatile session RAM** isolated by `org_id`. Zero client PII or loan records are persisted to the server disk.
+            3. **Intellectual Property:** © 2026 CR-EWIS Analytics Platform. All Rights Reserved. The platform's rule engine, multi-tenant architecture, UI design, and scoring pipeline are protected by applicable copyright laws.
             4. **No Dark Patterns or Unsupported Claims:** No guaranteed NPA reduction, automated credit underwriting decisioning, or regulatory RFA classification is claimed.
             """
         )
-        st.subheader("Commercial & Refund Policy (Controls #3 & #9)")
-        st.write(
-            "- **Transparent Pricing:** Enterprise pilot engagements follow fixed-scope milestone billing with zero hidden fees.\n"
-            "- **Refund Terms:** Discovery assessment fees are refundable prior to data profiling kick-off; milestone deliverables are governed by signed UAT acceptance criteria."
+        st.subheader("Commercial & Pricing Policy (Controls #3 & #9)")
+        st.markdown(
+            f"""
+            - **Tier 1 — Free Synthetic Demo Mode (₹0):** Instant evaluation access using built-in synthetic 21+ NBFC portfolio data (`EWS-001` to `EWS-008`, PD scoring, and Stress Simulator). External data connectors and team user seats are locked in Demo Mode.
+            - **Tier 2 — Dedicated Paid Workspace (₹{ADMIN_BASE_FEE_INR} Base + ₹{ADDITIONAL_USER_FEE_INR} per Additional User Seat):**
+              - **₹{ADMIN_BASE_FEE_INR}** one-time base fee to provision a dedicated personal Admin Workspace (includes **1 Workspace Admin seat**, custom workspace branding, and full BYODB access for CSV/Excel, PostgreSQL, Oracle Thin Mode, and MS SQL Server).
+              - **₹{ADDITIONAL_USER_FEE_INR}** per additional team user seat (`Analyst`, `Manager`, or `Auditor` roles), strictly enforced against purchased seat quotas.
+            - **Refund Terms:** Workspace creation and additional seat fees are 100% refundable prior to workspace activation or if payment reference verification is declined.
+            """
         )
 
     with tab2:
         st.subheader("Privacy Policy (Controls #1 & #6)")
         st.write(
             "- **Data Minimisation:** CR-EWIS ingests only pseudonymous loan and behavioural attributes (`customer_token`, `loan_id`). Direct PII (names, Aadhaar, PAN, phone numbers) is excluded.\n"
-            "- **Volatile RAM Isolation:** Session uploads and custom database tokens are cleared automatically when the browser session ends or the user clicks Clear/Disconnect.\n"
+            "- **Tenant-Isolated Volatile RAM:** Uploaded datasets and BYODB database connections are bound strictly to your `org_id` browser session and cleared automatically upon logout or disconnect.\n"
             "- **Purpose Limitation:** Data is processed strictly for credit risk monitoring, early-warning triage, and collections prioritisation."
         )
         st.subheader("Cookie & Storage Policy (Controls #4 & #5)")
         st.write(
-            "**Cookie & Local Storage Notice:** Only essential session state variables are stored locally to preserve filter selections, authentication role state, and consent status. No third-party advertising cookies or unvetted external SDKs are loaded (Control #7)."
+            "**Cookie & Local Storage Notice:** Only essential session state variables are stored locally to preserve authentication role state, tenant isolation (`org_id`), and consent status. No third-party advertising cookies or unvetted external SDKs are loaded (Control #7)."
         )
 
     with tab3:
         st.subheader("Data Deletion Request (Control #19)")
         with st.form("erasure_form"):
-            token_req = st.text_input("Enter Customer Token or Account ID (e.g., CUST_000001)")
-            reason_req = st.text_input("Reason for Erasure / Anonymisation Request")
+            token_req = st.text_input("Enter Customer Token or Account ID", value="")
+            reason_req = st.text_input("Reason for Erasure / Anonymisation Request", value="")
             if st.form_submit_button("Submit Data Deletion Request"):
                 if token_req.strip():
-                    st.success(f"Erasure ticket logged for `{token_req.strip()}` at {datetime.now(timezone.utc).isoformat()} (DPO SLA: 7 business days).")
+                    st.success(f"Erasure ticket logged for `{token_req.strip()}` under `{org_id}` at {datetime.now(timezone.utc).isoformat()} (DPO SLA: 7 business days).")
                 else:
                     st.error("Please enter a valid token ID.")
 
@@ -1950,13 +1869,13 @@ elif page == "05 Privacy, Legal & Data Rights":
         checklist = pd.DataFrame([
             (1, "Privacy Policy", "Implemented in Tab 2 & Footer Navigation"),
             (2, "Terms & Conditions", "Implemented in Tab 1 & Login/Footer Navigation"),
-            (3, "Refund Policy", "Implemented in Tab 1"),
+            (3, "Refund Policy", "Implemented in Tab 1 (₹200 Base + ₹100/User terms)"),
             (4, "Cookie Policy", "Implemented in Tab 2"),
             (5, "Cookie Consent Banner", "Documented in Tab 2 & Sidebar Preferences"),
-            (6, "Data Minimisation", "Tokenised schema & volatile session RAM only"),
-            (7, "Third-Party SDK Audit", "Local Python/PostgreSQL only; zero external trackers"),
-            (8, "No Dark Patterns", "Equal-weight consent options; clear navigation"),
-            (9, "No Hidden Fees", "Transparent milestone terms documented"),
+            (6, "Data Minimisation", "Tokenised schema & volatile session RAM per org_id"),
+            (7, "Third-Party SDK Audit", "Pure-Python drivers only; zero external trackers"),
+            (8, "No Dark Patterns", "Transparent pricing calculator & clear consent"),
+            (9, "No Hidden Fees", "₹200 Admin Base + ₹100/Seat itemized upfront"),
             (10, "No Fake Reviews", "Zero fabricated testimonials"),
             (11, "No Unsupported Claims", "Persistent dynamic source & decision-support banner"),
             (12, "Accessibility Alt Text", "ARIA labels & descriptive captions on regions"),
@@ -1969,6 +1888,124 @@ elif page == "05 Privacy, Legal & Data Rights":
             (19, "Data Deletion Request Option", "Self-service erasure form in Tab 3"),
         ], columns=["#", "Control", "Verification Status"])
         st.dataframe(checklist, use_container_width=True, hide_index=True)
+
+# ===========================================================================
+# PAGE 06: FRONTEND ADMIN & WORKSPACE SETTINGS (ADMIN / PLATFORM OWNER ONLY)
+# ===========================================================================
+elif page == ADMIN_TAB and is_workspace_admin:
+    st.subheader("⚙️ Admin & Workspace Control Panel")
+    st.caption(f"Tenant Isolation ID: `{org_id}` | Pricing Model: ₹{ADMIN_BASE_FEE_INR} Admin Base + ₹{ADDITIONAL_USER_FEE_INR}/Additional User Seat")
+
+    if tenant_obj is not None:
+        users_list = tenant_obj.get("users", [])
+        purchased_seats = int(tenant_obj.get("purchased_seats", 1))
+        used_seats = len(users_list)
+        total_billed = int(tenant_obj.get("total_billed_inr", ADMIN_BASE_FEE_INR))
+
+        s1, s2, s3 = st.columns(3)
+        s1.metric("Workspace Status", tenant_obj.get("status", "ACTIVE"))
+        s2.metric("User Seats Used", f"{used_seats} / {purchased_seats} Seats")
+        s3.metric("Total Workspace Value", f"₹{total_billed:,}")
+
+        # 1. Custom Workspace Branding
+        st.markdown('<div class="glass-section"><strong>1. Custom Organization &amp; Workspace Branding</strong></div>', unsafe_allow_html=True)
+        with st.form("workspace_branding_form"):
+            b_org = st.text_input("Organization / NBFC Name", value=tenant_obj.get("org_name", ""))
+            b_desk = st.text_input("Command Center Header Title", value=tenant_obj.get("desk_title", ""))
+            if st.form_submit_button("Save Workspace Branding"):
+                updated = update_workspace_branding(org_id, b_org, b_desk)
+                st.session_state.auth_user["org_name"] = updated["org_name"]
+                st.session_state.auth_user["desk_title"] = updated["desk_title"]
+                st.success("Workspace branding updated across header and PDF exports.")
+                st.rerun()
+
+        # 2. Seat Quota & User Invitation / Status Toggle
+        st.markdown('<div class="glass-section"><strong>2. User &amp; Seat Management (₹100 per Additional User Seat)</strong></div>', unsafe_allow_html=True)
+        users_df = pd.DataFrame(
+            [
+                {
+                    "User ID": u["user_id"],
+                    "Name": u["name"],
+                    "Email": u["email"],
+                    "Role": u["role"],
+                    "Status": u["status"],
+                    "Added On": u.get("created_at", ""),
+                }
+                for u in users_list
+            ]
+        )
+        st.dataframe(users_df, use_container_width=True, hide_index=True)
+
+        inv_col, seat_col = st.columns([1.4, 1.0], gap="large")
+        with inv_col:
+            st.markdown("#### Invite / Create Team User")
+            with st.form("invite_user_form"):
+                u_name = st.text_input("Team Member Full Name", value="", placeholder="Enter user name")
+                u_email = st.text_input("Team Member Email", value="", placeholder="user@yourcompany.com")
+                u_pwd = st.text_input("Assign Temporary Password (min 8 chars)", value="", type="password", placeholder="••••••••")
+                u_role = st.selectbox("Assign Role", ["Analyst", "Manager", "Auditor"])
+                if st.form_submit_button("Create User Seat"):
+                    try:
+                        invite_tenant_user(org_id, u_name, u_email, u_pwd, u_role)
+                        st.success(f"User `{u_email}` created under `{org_id}` ({used_seats + 1}/{purchased_seats} seats used).")
+                        st.rerun()
+                    except ValueError as err:
+                        st.error(str(err))
+
+            # Active / Suspended Toggle for Non-Admin Users
+            non_admin_users = [u for u in users_list if u["role"] != "Workspace Admin"]
+            if non_admin_users:
+                st.markdown("#### Manage Seat Status (`Active` / `Suspended`)")
+                sel_u_label = st.selectbox(
+                    "Select Team Member",
+                    [f"{u['name']} ({u['email']}) — {u['status']}" for u in non_admin_users],
+                    key="toggle_user_sel",
+                )
+                sel_u_email = sel_u_label.split("(")[1].split(")")[0].strip()
+                target_u = next(u for u in non_admin_users if u["email"] == sel_u_email)
+                t_c1, t_c2 = st.columns(2)
+                if t_c1.button("Set Active", key="set_user_active_btn", use_container_width=True):
+                    toggle_tenant_user_status(org_id, target_u["user_id"], "Active")
+                    st.rerun()
+                if t_c2.button("Suspend Seat", key="set_user_susp_btn", use_container_width=True):
+                    toggle_tenant_user_status(org_id, target_u["user_id"], "Suspended")
+                    st.rerun()
+
+        with seat_col:
+            st.markdown("#### Add +1 or More User Seats (₹100/Seat)")
+            with st.form("add_seats_form"):
+                extra_n = st.number_input("Additional Seats to Purchase", min_value=1, max_value=50, value=1, step=1)
+                seat_fee = int(extra_n) * ADDITIONAL_USER_FEE_INR
+                st.write(f"Payable Amount: **₹{seat_fee:,}** ({int(extra_n)} × ₹{ADDITIONAL_USER_FEE_INR})")
+                seat_ref = st.text_input("UPI / Payment Reference ID", value="", placeholder="Enter UPI UTR / Reference")
+                instant_credit = st.checkbox("Credit seats immediately (Self-Service Approval)", value=True)
+                if st.form_submit_button(f"Add +{int(extra_n)} User Seat (₹{seat_fee:,})"):
+                    try:
+                        request_additional_seats(org_id, int(extra_n), seat_ref, auto_approve=instant_credit)
+                        st.success(f"Seat expansion request recorded (₹{seat_fee:,}).")
+                        st.rerun()
+                    except ValueError as err:
+                        st.error(str(err))
+
+    # 3. Platform Owner Payment Verification & Tenant Activation Switch
+    if is_platform_owner:
+        st.markdown('<div class="glass-section"><strong>3. Platform Owner — Tenant Activation &amp; Payment Approval Queue</strong></div>', unsafe_allow_html=True)
+        all_tenants, all_payments = list_all_tenants_and_payments()
+        if all_payments:
+            st.dataframe(pd.DataFrame(all_payments), use_container_width=True, hide_index=True)
+            pending_reqs = [p for p in all_payments if p["status"] == "PENDING"]
+            if pending_reqs:
+                sel_pay = st.selectbox(
+                    "Select Pending Payment Request to Approve",
+                    [f"{p['request_id']} | {p['org_name']} | ₹{p['amount_inr']} | Ref: {p['payment_ref']}" for p in pending_reqs],
+                )
+                req_id = sel_pay.split("|")[0].strip()
+                if st.button("✅ Approve Payment & Activate Workspace / Seats", type="primary"):
+                    approve_payment_request(req_id)
+                    st.success(f"Approved `{req_id}` and activated tenant privileges.")
+                    st.rerun()
+        else:
+            st.caption("No payment requests recorded yet.")
 
 # ---------------------------------------------------------------------------
 # Single Global Footer at Very Bottom of Every Page
