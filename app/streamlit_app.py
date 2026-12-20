@@ -1341,7 +1341,7 @@ else:
     st.markdown(
         """
         <div class="disclaimer-banner" role="note" aria-label="Synthetic Data and Decision Support Notice">
-            <strong>Synthetic Data &amp; Decision-Support Notice:</strong> Displaying <strong>100% synthetic 21+ NBFC portfolio data</strong> in volatile RAM.
+            <strong>Synthetic Data & Decision-Support Notice:</strong> Displaying <strong>100% synthetic 21+ NBFC portfolio data</strong> in volatile RAM.
             CR-EWIS does not autonomously approve/reject credit or replace core LMS classifications.
         </div>
         """,
