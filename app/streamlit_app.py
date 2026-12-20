@@ -2011,3 +2011,4 @@ elif page == ADMIN_TAB and is_workspace_admin:
 # Single Global Footer at Very Bottom of Every Page
 # ---------------------------------------------------------------------------
 render_global_footer(is_authenticated=True)
+
