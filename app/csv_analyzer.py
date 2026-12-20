@@ -1,7 +1,8 @@
 """
 File: app/csv_analyzer.py
 Project: CR-EWIS (Credit Risk, Loan Portfolio & Early Warning Intelligence System)
-Purpose: In-memory CSV/Excel portfolio validator, DPD bucketer, EWS rule evaluator, and 30-day forward PD scorer.
+Purpose: In-memory CSV/Excel portfolio validator, RBI SMA DPD bucketer, EWS-001..EWS-008 rule evaluator,
+         and calibrated 30-day forward PD scorer.
 Compliance: Enforces UAT-001 (non-negative balances/DPD) and UAT-009 (<30 DPD scoring eligibility exclusion).
 """
 
@@ -18,8 +19,8 @@ def _assign_dpd_bucket(dpd: int) -> str:
         return "1-30 DPD (SMA-0)"
     if dpd <= 60:
         return "31-60 DPD (SMA-1)"
-    if dpd <= 90:
-        return "61-90 DPD (SMA-2)"
+    if dpd <= 89:
+        return "61-89 DPD (SMA-2)"
     return "90+ DPD (NPA)"
 
 
@@ -36,7 +37,7 @@ def _assign_risk_band(prob: float | None) -> str:
 
 
 def prepare_uploaded_portfolio(raw_df: pd.DataFrame) -> pd.DataFrame:
-    """Validates, buckets, evaluates EWS rules, and scores eligible (<30 DPD) loans in volatile session RAM."""
+    """Validates, buckets, evaluates RBI-aligned EWS rules, and scores eligible (<30 DPD) loans in volatile session RAM."""
     if raw_df is None or raw_df.empty:
         raise ValueError("Uploaded file is empty. Provide at least one loan row.")
 
@@ -73,7 +74,6 @@ def prepare_uploaded_portfolio(raw_df: pd.DataFrame) -> pd.DataFrame:
         else "National"
     )
 
-    # Support both bounce_count_60d (UAT schema) and bounce_count_3m (extended template)
     if "bounce_count_60d" in df.columns:
         bounces = pd.to_numeric(df["bounce_count_60d"], errors="coerce").fillna(0).astype(int)
     elif "bounce_count_3m" in df.columns:
@@ -91,10 +91,15 @@ def prepare_uploaded_portfolio(raw_df: pd.DataFrame) -> pd.DataFrame:
         if "utilization_pct" in df.columns
         else pd.Series(40.0, index=df.index)
     )
+    restructured_flag = (
+        df["restructured_flag"].astype(str).str.upper().isin(["Y", "YES", "TRUE", "1"])
+        if "restructured_flag" in df.columns
+        else pd.Series(False, index=df.index)
+    )
 
     df["dpd_bucket"] = df["dpd"].apply(_assign_dpd_bucket)
 
-    # Rule-based Early Warning Signals (EWS-001 to EWS-008)
+    # Strictly RBI SMA-aligned Early Warning Signals (EWS-001 to EWS-008)
     ews_tags: list[str] = []
     for idx in df.index:
         dpd_v = int(df.at[idx, "dpd"])
@@ -103,17 +108,30 @@ def prepare_uploaded_portfolio(raw_df: pd.DataFrame) -> pd.DataFrame:
         u_v = float(util_pct.at[idx])
         pos_v = float(df.at[idx, "outstanding_principal"])
         ovd_v = float(df.at[idx, "overdue_amount"])
+        rest_v = bool(restructured_flag.at[idx])
 
         if ovd_v > pos_v and pos_v > 0:
-            ews_tags.append("EWS-008: Overdue exceeds outstanding principal (DQ Hold)")
+            ews_tags.append("EWS-008: Restructured / DQ Anomaly Watch (Overdue exceeds POS)")
         elif dpd_v >= 90:
-            ews_tags.append("EWS-001: Severe NPA delinquency (90+ DPD)")
-        elif dpd_v >= 60 or b_v >= 2:
-            ews_tags.append("EWS-001: Repeated EMI bounce / SMA-2 stress")
-        elif dpd_v >= 30 or bd_v >= 35:
-            ews_tags.append("EWS-003: SMA-1 roll-forward / Bureau score drop")
-        elif dpd_v > 0 or u_v >= 85.0:
-            ews_tags.append("EWS-005: Early SMA-0 arrears / High credit utilization")
+            ews_tags.append(f"EWS-005: NPA 90+ Breach (DPD = {dpd_v} days >= 90 NPA threshold)")
+        elif 61 <= dpd_v <= 89:
+            ews_tags.append(f"EWS-004: SMA-2 Critical Pre-NPA Stress (DPD = {dpd_v} days in 61-89 SMA-2 window)")
+        elif 31 <= dpd_v <= 60:
+            ews_tags.append(f"EWS-003: SMA-1 Roll-Forward Stress (DPD = {dpd_v} days in 31-60 SMA-1 window)")
+        elif dpd_v < 30 and (b_v >= 2 or u_v >= 90.0):
+            ews_tags.append(
+                f"EWS-001: Pre-Delinquency / Repeated EMI Bounce (DPD = {dpd_v} days < 30, Bounces = {b_v}, Util = {u_v:.0f}%)"
+            )
+        elif 1 <= dpd_v <= 30:
+            ews_tags.append(f"EWS-002: SMA-0 Early Overdue Watch (DPD = {dpd_v} days in 1-30 SMA-0 window)")
+        elif pos_v >= 750000.0 and (bd_v >= 25 or u_v >= 75.0):
+            ews_tags.append(
+                f"EWS-006: High Exposure Concentration (POS = INR {pos_v:,.0f} with Bureau Drop {bd_v} pts)"
+            )
+        elif bd_v >= 35:
+            ews_tags.append(f"EWS-007: Bureau / Payment Velocity Stress (Bureau Score Drop = {bd_v} pts)")
+        elif rest_v:
+            ews_tags.append("EWS-008: Restructured Watch (Active restructuring monitoring)")
         else:
             ews_tags.append("None")
 
