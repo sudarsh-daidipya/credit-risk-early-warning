@@ -442,7 +442,6 @@ def build_explainability_text(row: pd.Series) -> str:
     raw_reason = str(row.get("reason_summary", "")).strip()
     risk_band = str(row.get("risk_band", "N/A")).strip()
 
-    threshold_note = ""
     if dpd_val >= 90:
         threshold_note = f"DPD = {dpd_val} days (>=90 NPA threshold)"
     elif dpd_val >= 60:
@@ -624,7 +623,6 @@ def update_alert_disposition(alert_id: str, old_status: str, new_status: str, re
         st.cache_data.clear()
         return "DATABASE"
 
-    # Ephemeral In-Memory Session Audit Log (zero disk/DB writes)
     overrides = st.session_state.setdefault("session_alert_overrides", {})
     overrides[alert_id] = {
         "disposition_status": new_status,
@@ -860,7 +858,6 @@ if page == "01 Executive Portfolio":
     par30_pct = (par30_exp / tot_principal * 100) if tot_principal > 0 else 0.0
     par90_pct = (par90_exp / tot_principal * 100) if tot_principal > 0 else 0.0
 
-    # High-Severity EWS Exposure + 90+ DPD (NPA) Exposure Callout Metrics
     high_sev_df = a_filt[a_filt["severity"] == "High"] if not a_filt.empty else pd.DataFrame()
     high_ews_exp = float(high_sev_df["outstanding_principal"].astype(float).sum()) if not high_sev_df.empty else 0.0
     high_ews_cnt = int(len(high_sev_df))
@@ -878,7 +875,6 @@ if page == "01 Executive Portfolio":
     k4.markdown(f'<div class="kpi-card kpi-card-warn"><div class="kpi-label">PAR 30+ Ratio</div><div class="kpi-value">{par30_pct:.2f}%</div></div>', unsafe_allow_html=True)
     k5.markdown(f'<div class="kpi-card kpi-card-danger"><div class="kpi-label">PAR 90+ Ratio</div><div class="kpi-value">{par90_pct:.2f}%</div></div>', unsafe_allow_html=True)
 
-    # Prominent High-Risk Exposure Callout Card
     st.markdown(
         f"""
         <div class="high-risk-callout" role="region" aria-label="High-Risk Exposure Executive Callout">
@@ -972,7 +968,6 @@ elif page == "02 Early Warning Workbench":
     if status_filter and not sub_alerts.empty:
         sub_alerts = sub_alerts[sub_alerts["disposition_status"].isin(status_filter)]
 
-    # Prioritise Trigger Reason / Explainability near front of display table
     if not sub_alerts.empty:
         front_cols = [
             "alert_id",

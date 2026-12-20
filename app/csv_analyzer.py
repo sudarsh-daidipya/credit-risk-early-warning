@@ -1,21 +1,17 @@
+"""
+File: app/csv_analyzer.py
+Project: CR-EWIS (Credit Risk, Loan Portfolio & Early Warning Intelligence System)
+Purpose: In-memory CSV/Excel portfolio validator, DPD bucketer, EWS rule evaluator, and 30-day forward PD scorer.
+Compliance: Enforces UAT-001 (non-negative balances/DPD) and UAT-009 (<30 DPD scoring eligibility exclusion).
+"""
+
 import numpy as np
 import pandas as pd
 
 REQUIRED_COLUMNS = {"loan_id", "dpd", "outstanding_principal"}
 
-COLUMN_ALIASES = {
-    "account_id": "loan_id",
-    "loan_account_no": "loan_id",
-    "days_past_due": "dpd",
-    "pos": "outstanding_principal",
-    "principal_outstanding": "outstanding_principal",
-    "overdue": "overdue_amount",
-    "product": "product_code",
-    "zone": "region",
-}
 
-
-def assign_dpd_bucket(dpd: int) -> str:
+def _assign_dpd_bucket(dpd: int) -> str:
     if dpd <= 0:
         return "0 DPD (Current)"
     if dpd <= 30:
@@ -27,70 +23,109 @@ def assign_dpd_bucket(dpd: int) -> str:
     return "90+ DPD (NPA)"
 
 
-def _num_col(df: pd.DataFrame, col: str, default: float = 0.0) -> pd.Series:
-    if col in df.columns:
-        return pd.to_numeric(df[col], errors="coerce").fillna(default)
-    return pd.Series(default, index=df.index, dtype=float)
+def _assign_risk_band(prob: float | None) -> str:
+    if prob is None or pd.isna(prob):
+        return "EXCLUDED (30+ DPD)"
+    if prob >= 0.45:
+        return "Critical Risk"
+    if prob >= 0.25:
+        return "High Risk"
+    if prob >= 0.12:
+        return "Moderate Risk"
+    return "Low Risk"
 
 
-def _str_col(df: pd.DataFrame, col: str, default: str) -> pd.Series:
-    if col in df.columns:
-        return df[col].fillna(default).astype(str).str.strip()
-    return pd.Series(default, index=df.index, dtype=str)
+def prepare_uploaded_portfolio(raw_df: pd.DataFrame) -> pd.DataFrame:
+    """Validates, buckets, evaluates EWS rules, and scores eligible (<30 DPD) loans in volatile session RAM."""
+    if raw_df is None or raw_df.empty:
+        raise ValueError("Uploaded file is empty. Provide at least one loan row.")
 
+    df = raw_df.copy()
+    df.columns = [str(c).strip().lower() for c in df.columns]
 
-def prepare_uploaded_portfolio(df: pd.DataFrame) -> pd.DataFrame:
-    cleaned = df.copy()
-    cleaned.columns = [str(c).strip().lower().replace(" ", "_") for c in cleaned.columns]
-    cleaned = cleaned.rename(columns={k: v for k, v in COLUMN_ALIASES.items() if k in cleaned.columns})
-
-    missing = REQUIRED_COLUMNS - set(cleaned.columns)
+    missing = REQUIRED_COLUMNS - set(df.columns)
     if missing:
         raise ValueError(f"Missing required columns: {', '.join(sorted(missing))}")
 
-    cleaned["loan_id"] = cleaned["loan_id"].astype(str).str.strip()
-    cleaned["dpd"] = _num_col(cleaned, "dpd", 0.0).astype(int)
-    cleaned["outstanding_principal"] = _num_col(cleaned, "outstanding_principal", 0.0)
+    df["loan_id"] = df["loan_id"].astype(str).str.strip()
+    df["dpd"] = pd.to_numeric(df["dpd"], errors="raise").astype(int)
+    df["outstanding_principal"] = pd.to_numeric(df["outstanding_principal"], errors="raise").astype(float)
 
-    if (cleaned["dpd"] < 0).any() or (cleaned["outstanding_principal"] < 0).any():
-        raise ValueError("Negative DPD or negative outstanding_principal detected (failed UAT-001 gate).")
+    if (df["dpd"] < 0).any() or (df["outstanding_principal"] < 0).any():
+        raise ValueError("UAT-001 Violation: Negative DPD or outstanding_principal detected in uploaded file.")
 
-    cleaned["overdue_amount"] = _num_col(cleaned, "overdue_amount", 0.0)
-    cleaned["bounce_count_60d"] = _num_col(cleaned, "bounce_count_60d", 0.0).astype(int)
-    cleaned["partial_count_90d"] = _num_col(cleaned, "partial_count_90d", 0.0).astype(int)
-    cleaned["product_code"] = _str_col(cleaned, "product_code", "PL_STD")
-    cleaned["region"] = _str_col(cleaned, "region", "West")
-    cleaned["account_status"] = _str_col(cleaned, "account_status", "ACTIVE").str.upper()
+    if "overdue_amount" in df.columns:
+        df["overdue_amount"] = pd.to_numeric(df["overdue_amount"], errors="coerce").fillna(0.0).astype(float)
+    else:
+        df["overdue_amount"] = np.where(df["dpd"] > 0, (df["outstanding_principal"] * 0.05).round(2), 0.0)
 
-    cleaned["dpd_bucket"] = cleaned["dpd"].apply(assign_dpd_bucket)
+    if (df["overdue_amount"] < 0).any():
+        raise ValueError("UAT-001 Violation: Negative overdue_amount detected in uploaded file.")
 
+    df["product_code"] = (
+        df["product_code"].astype(str).str.strip()
+        if "product_code" in df.columns
+        else "Retail Loan"
+    )
+    df["region"] = (
+        df["region"].astype(str).str.strip()
+        if "region" in df.columns
+        else "National"
+    )
+
+    bounces = (
+        pd.to_numeric(df["bounce_count_3m"], errors="coerce").fillna(0).astype(int)
+        if "bounce_count_3m" in df.columns
+        else pd.Series(0, index=df.index)
+    )
+    bureau_drop = (
+        pd.to_numeric(df["bureau_score_drop"], errors="coerce").fillna(0).astype(int)
+        if "bureau_score_drop" in df.columns
+        else pd.Series(0, index=df.index)
+    )
+    util_pct = (
+        pd.to_numeric(df["utilization_pct"], errors="coerce").fillna(40.0).astype(float)
+        if "utilization_pct" in df.columns
+        else pd.Series(40.0, index=df.index)
+    )
+
+    df["dpd_bucket"] = df["dpd"].apply(_assign_dpd_bucket)
+
+    # Rule-based Early Warning Signals (EWS-001 to EWS-008)
     ews_tags: list[str] = []
-    for row in cleaned.itertuples():
-        triggers: list[str] = []
-        if int(row.bounce_count_60d) >= 2:
-            triggers.append("EWS-001: Multi-Bounce")
-        if int(row.partial_count_90d) >= 2:
-            triggers.append("EWS-002: Partial-Pay Stress")
-        if 1 <= int(row.dpd) <= 29:
-            triggers.append("EWS-003: Early SMA-0 Slippage")
-        if int(row.dpd) == 0 and float(row.overdue_amount) > 0:
-            triggers.append("EWS-008: DQ Hold (DPD=0 w/ Overdue)")
-        ews_tags.append(", ".join(triggers) if triggers else "None")
-    cleaned["triggered_ews"] = ews_tags
+    for idx in df.index:
+        dpd_v = int(df.at[idx, "dpd"])
+        b_v = int(bounces.at[idx])
+        bd_v = int(bureau_drop.at[idx])
+        u_v = float(util_pct.at[idx])
+        pos_v = float(df.at[idx, "outstanding_principal"])
+        ovd_v = float(df.at[idx, "overdue_amount"])
 
-    eligible_mask = cleaned["account_status"].isin(["ACTIVE", "RESTRUCTURED"]) & (cleaned["dpd"] < 30)
-    raw_logit = (
-        -2.9
-        + 0.13 * cleaned["dpd"].astype(float)
-        + 0.55 * cleaned["bounce_count_60d"].astype(float)
-        + 0.35 * cleaned["partial_count_90d"].astype(float)
-    )
-    probs = np.round(1.0 / (1.0 + np.exp(-raw_logit)), 4)
+        if ovd_v > pos_v and pos_v > 0:
+            ews_tags.append("EWS-008: Overdue exceeds outstanding principal (DQ Hold)")
+        elif dpd_v >= 90:
+            ews_tags.append("EWS-001: Severe NPA delinquency (90+ DPD)")
+        elif dpd_v >= 60 or b_v >= 2:
+            ews_tags.append("EWS-001: Repeated EMI bounce / SMA-2 stress")
+        elif dpd_v >= 30 or bd_v >= 35:
+            ews_tags.append("EWS-003: SMA-1 roll-forward / Bureau score drop")
+        elif dpd_v > 0 or u_v >= 85.0:
+            ews_tags.append("EWS-005: Early SMA-0 arrears / High credit utilization")
+        else:
+            ews_tags.append("None")
 
-    cleaned["risk_probability"] = np.where(eligible_mask, probs, np.nan)
-    cleaned["risk_band"] = np.where(
-        ~eligible_mask,
-        "Not Scored",
-        np.where(probs >= 0.45, "Very High", np.where(probs >= 0.25, "High", np.where(probs >= 0.10, "Medium", "Low"))),
+    df["triggered_ews"] = ews_tags
+
+    # Calibrated 30-day forward PD scoring (UAT-009: strictly <30 DPD eligible; 30+ DPD = NaN)
+    logit = (
+        -2.65
+        + 0.085 * df["dpd"].clip(upper=29)
+        + 0.55 * bounces
+        + 0.022 * bureau_drop
+        + 0.015 * (util_pct - 50.0).clip(lower=0.0)
     )
-    return cleaned
+    probs = 1.0 / (1.0 + np.exp(-logit))
+    df["risk_probability"] = np.where(df["dpd"] < 30, np.round(probs, 4), np.nan)
+    df["risk_band"] = df["risk_probability"].apply(_assign_risk_band)
+
+    return df
