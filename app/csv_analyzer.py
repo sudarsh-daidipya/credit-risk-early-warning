@@ -73,11 +73,14 @@ def prepare_uploaded_portfolio(raw_df: pd.DataFrame) -> pd.DataFrame:
         else "National"
     )
 
-    bounces = (
-        pd.to_numeric(df["bounce_count_3m"], errors="coerce").fillna(0).astype(int)
-        if "bounce_count_3m" in df.columns
-        else pd.Series(0, index=df.index)
-    )
+    # Support both bounce_count_60d (UAT schema) and bounce_count_3m (extended template)
+    if "bounce_count_60d" in df.columns:
+        bounces = pd.to_numeric(df["bounce_count_60d"], errors="coerce").fillna(0).astype(int)
+    elif "bounce_count_3m" in df.columns:
+        bounces = pd.to_numeric(df["bounce_count_3m"], errors="coerce").fillna(0).astype(int)
+    else:
+        bounces = pd.Series(0, index=df.index)
+
     bureau_drop = (
         pd.to_numeric(df["bureau_score_drop"], errors="coerce").fillna(0).astype(int)
         if "bureau_score_drop" in df.columns
