@@ -1,4 +1,4 @@
-"""
+﻿"""
 File: tests/test_data_quality.py
 Project: CR-EWIS (Credit Risk, Loan Portfolio & Early Warning Intelligence System)
 Purpose: Automated Pytest UAT & Data Quality checks against PostgreSQL 19 (`crewis_db`).
@@ -143,7 +143,7 @@ def test_governance_19_controls_present_in_ui():
         "WCAG Color Contrast Ratio",
         "Keyboard Navigation",
         "Business Details",
-        "Confirm Authorised Adult Operator (18+)",
+        "Confirm Authorised Adult Operator (21+)",
         "Unsubscribe from automated EWS digest emails",
         "Licensed Fonts & Images",
         "Data Deletion Request",
