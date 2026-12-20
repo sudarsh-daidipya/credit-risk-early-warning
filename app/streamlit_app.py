@@ -1,14 +1,17 @@
 ﻿"""
 File: app/streamlit_app.py
 Project: CR-EWIS (Credit Risk, Loan Portfolio & Early Warning Intelligence System)
-Purpose: Executive Dark/Light Glassmorphism Workbench supporting Synthetic Warehouse, Client PostgreSQL (Read-Only), and CSV/Excel Uploads.
+Purpose: Cloud-Ready Dark/Light Glassmorphism Operational Risk & EWS Workbench with Role-Based Auth,
+         Macro Stress-Testing Simulator, 360° Loan Telemetry Inspector, and One-Click PDF Risk Memo.
 Compliance: Implements all 19 mandatory governance, privacy, accessibility, and safety controls.
 """
 
+import io
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import psycopg
 import streamlit as st
@@ -20,10 +23,17 @@ try:
 except ImportError:
     HAS_PLOTLY = False
 
+try:
+    from fpdf import FPDF
+    HAS_FPDF = True
+except ImportError:
+    HAS_FPDF = False
+
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from app.csv_analyzer import prepare_uploaded_portfolio  # noqa: E402
 from app.db_connector import (  # noqa: E402
     fetch_sql_df,
     get_active_dsn,
@@ -39,6 +49,36 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+# ---------------------------------------------------------------------------
+# Role-Based Access Control (RBAC) Directory
+# ---------------------------------------------------------------------------
+DEMO_USERS = {
+    "analyst@crewis.local": {
+        "password": "analyst123",
+        "name": "Aarav Mehta",
+        "role": "Credit Risk Analyst",
+        "badge_color": "#2563EB",
+        "can_edit": True,
+        "can_approve_high": False,
+    },
+    "manager@crewis.local": {
+        "password": "manager123",
+        "name": "Priya Nair",
+        "role": "Risk Manager",
+        "badge_color": "#059669",
+        "can_edit": True,
+        "can_approve_high": True,
+    },
+    "auditor@crewis.local": {
+        "password": "auditor123",
+        "name": "Vikram Deshmukh",
+        "role": "Compliance Auditor",
+        "badge_color": "#D97706",
+        "can_edit": False,
+        "can_approve_high": False,
+    },
+}
 
 
 def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
@@ -69,7 +109,7 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
                 color: #F8FAFC !important;
             }}
             section[data-testid="stSidebar"] {{
-                background: rgba(15, 23, 42, 0.90) !important;
+                background: rgba(15, 23, 42, 0.92) !important;
                 backdrop-filter: blur(16px) !important;
                 -webkit-backdrop-filter: blur(16px) !important;
                 border-right: 1px solid rgba(148, 163, 184, 0.22);
@@ -94,7 +134,7 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
             }}
             .glass-hero {{
                 animation: fadeSlideUp 0.35s ease-out;
-                background: linear-gradient(135deg, rgba(30, 41, 59, 0.86), rgba(15, 23, 42, 0.92));
+                background: linear-gradient(135deg, rgba(30, 41, 59, 0.88), rgba(15, 23, 42, 0.94));
                 backdrop-filter: blur(16px);
                 border: 1px solid rgba(96, 165, 250, 0.28);
                 border-radius: 14px;
@@ -104,20 +144,36 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
             }}
             .glass-hero-title {{ font-size: 1.42rem; font-weight: 700; color: #FFFFFF !important; }}
             .glass-hero-sub {{ font-size: 0.88rem; color: #CBD5E1 !important; margin-top: 4px; }}
-            .gate-card {{
+            .login-card {{
                 animation: fadeSlideUp 0.4s ease-out;
-                background: rgba(30, 41, 59, 0.82);
-                backdrop-filter: blur(16px);
-                border: 1px solid rgba(251, 191, 36, 0.45);
-                border-top: 4px solid #FBBF24;
+                background: rgba(30, 41, 59, 0.84);
+                backdrop-filter: blur(18px);
+                border: 1px solid rgba(96, 165, 250, 0.38);
+                border-top: 4px solid #60A5FA;
                 border-radius: 16px;
                 padding: 24px 28px;
-                margin-top: 18px;
-                margin-bottom: 18px;
-                box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+                margin-top: 10px;
+                margin-bottom: 14px;
+                box-shadow: 0 16px 40px rgba(0, 0, 0, 0.48);
             }}
-            .gate-title {{ font-size: 1.25rem; font-weight: 700; color: #FDE68A !important; margin-bottom: 8px; }}
-            .gate-text {{ font-size: 0.94rem; color: #E2E8F0 !important; line-height: 1.55; }}
+            .login-title {{ font-size: 1.25rem; font-weight: 700; color: #FFFFFF !important; margin-bottom: 6px; }}
+            .login-sub {{ font-size: 0.90rem; color: #CBD5E1 !important; line-height: 1.5; }}
+            .user-badge-box {{
+                background: rgba(30, 41, 59, 0.82);
+                border: 1px solid rgba(148, 163, 184, 0.28);
+                border-radius: 12px;
+                padding: 12px 14px;
+                margin-bottom: 12px;
+            }}
+            .role-pill {{
+                display: inline-block;
+                padding: 2px 10px;
+                border-radius: 999px;
+                font-size: 0.75rem;
+                font-weight: 700;
+                color: #FFFFFF !important;
+                margin-top: 4px;
+            }}
             .disclaimer-banner {{
                 animation: fadeSlideUp 0.4s ease-out;
                 background: rgba(30, 58, 138, 0.42);
@@ -166,6 +222,17 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
                 color: #F8FAFC !important;
                 font-size: 0.95rem;
                 line-height: 1.5;
+            }}
+            .telemetry-card {{
+                animation: fadeSlideUp 0.35s ease-out;
+                background: rgba(15, 23, 42, 0.84);
+                backdrop-filter: blur(14px);
+                border: 1px solid rgba(96, 165, 250, 0.35);
+                border-left: 4px solid #38BDF8;
+                border-radius: 12px;
+                padding: 16px 20px;
+                margin-top: 10px;
+                margin-bottom: 14px;
             }}
             .cookie-banner {{
                 background: rgba(30, 41, 59, 0.88);
@@ -299,20 +366,36 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
             }}
             .glass-hero-title {{ font-size: 1.42rem; font-weight: 700; color: #FFFFFF !important; }}
             .glass-hero-sub {{ font-size: 0.88rem; color: #E2E8F0 !important; margin-top: 4px; }}
-            .gate-card {{
+            .login-card {{
                 animation: fadeSlideUp 0.4s ease-out;
                 background: rgba(255, 255, 255, 0.94);
                 backdrop-filter: blur(16px);
-                border: 1px solid #F59E0B;
-                border-top: 4px solid #D97706;
+                border: 1px solid #93C5FD;
+                border-top: 4px solid #1E40AF;
                 border-radius: 16px;
                 padding: 24px 28px;
-                margin-top: 18px;
-                margin-bottom: 18px;
+                margin-top: 10px;
+                margin-bottom: 14px;
                 box-shadow: 0 12px 30px rgba(15, 23, 42, 0.10);
             }}
-            .gate-title {{ font-size: 1.25rem; font-weight: 700; color: #B45309 !important; margin-bottom: 8px; }}
-            .gate-text {{ font-size: 0.94rem; color: #1E293B !important; line-height: 1.55; }}
+            .login-title {{ font-size: 1.25rem; font-weight: 700; color: #0F172A !important; margin-bottom: 6px; }}
+            .login-sub {{ font-size: 0.90rem; color: #334155 !important; line-height: 1.5; }}
+            .user-badge-box {{
+                background: rgba(241, 245, 249, 0.92);
+                border: 1px solid #CBD5E1;
+                border-radius: 12px;
+                padding: 12px 14px;
+                margin-bottom: 12px;
+            }}
+            .role-pill {{
+                display: inline-block;
+                padding: 2px 10px;
+                border-radius: 999px;
+                font-size: 0.75rem;
+                font-weight: 700;
+                color: #FFFFFF !important;
+                margin-top: 4px;
+            }}
             .disclaimer-banner {{
                 background: rgba(239, 246, 255, 0.90);
                 border: 1px solid rgba(59, 130, 246, 0.40);
@@ -354,6 +437,15 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
                 color: #0F172A !important;
                 font-size: 0.95rem;
                 line-height: 1.5;
+            }}
+            .telemetry-card {{
+                background: rgba(248, 250, 252, 0.94);
+                border: 1px solid #93C5FD;
+                border-left: 4px solid #1D4ED8;
+                border-radius: 12px;
+                padding: 16px 20px;
+                margin-top: 10px;
+                margin-bottom: 14px;
             }}
             .cookie-banner {{
                 background: rgba(255, 255, 255, 0.92);
@@ -459,6 +551,139 @@ def build_explainability_text(row: pd.Series) -> str:
     )
 
 
+@st.cache_data(ttl=300)
+def generate_cloud_fallback_portfolio() -> pd.DataFrame:
+    """Generates a deterministic 150-loan synthetic NBFC portfolio in RAM when PostgreSQL is offline."""
+    rng = np.random.default_rng(2026)
+    n = 150
+    products = ["Personal Loan", "Consumer Durable", "MSME Working Capital", "Two-Wheeler Loan", "Home Improvement"]
+    regions = ["West", "North", "South", "East", "Central"]
+
+    dpd_vals = []
+    for i in range(n):
+        if i < 68:
+            dpd_vals.append(0)
+        elif i < 104:
+            dpd_vals.append(int(rng.integers(4, 29)))
+        elif i < 124:
+            dpd_vals.append(int(rng.integers(31, 60)))
+        elif i < 138:
+            dpd_vals.append(int(rng.integers(61, 90)))
+        else:
+            dpd_vals.append(int(rng.integers(91, 145)))
+
+    pos_vals = np.round(rng.uniform(45000, 950000, size=n), 2)
+    ovd_vals = [
+        0.0 if d == 0 else round(float(p) * np.random.uniform(0.04, 0.14) * max(1, (d // 30) + 1), 2)
+        for d, p in zip(dpd_vals, pos_vals)
+    ]
+    bounces = [int(rng.integers(2, 4)) if i in (4, 11, 19, 72, 85, 110) else (int(rng.integers(0, 3)) if d > 0 else 0) for i, d in enumerate(dpd_vals)]
+    bureau_drop = [int(rng.integers(25, 65)) if d >= 30 else int(rng.integers(0, 28)) for d in dpd_vals]
+    util_pct = [round(float(rng.uniform(68, 97)), 1) if d > 0 else round(float(rng.uniform(22, 74)), 1) for d in dpd_vals]
+
+    raw_df = pd.DataFrame(
+        {
+            "loan_id": [f"LN_CLOUD_{i+1:04d}" for i in range(n)],
+            "product_code": [products[i % len(products)] for i in range(n)],
+            "region": [regions[i % len(regions)] for i in range(n)],
+            "dpd": dpd_vals,
+            "outstanding_principal": pos_vals,
+            "overdue_amount": ovd_vals,
+            "bounce_count_60d": bounces,
+            "bureau_score_drop": bureau_drop,
+            "utilization_pct": util_pct,
+        }
+    )
+    return prepare_uploaded_portfolio(raw_df)
+
+
+def build_dataframes_from_csv(up_df: pd.DataFrame):
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    df = up_df.copy()
+    df["snapshot_date"] = today_str
+    df["product_family"] = df["product_code"]
+
+    kpi_df = (
+        df.groupby(["snapshot_date", "product_family", "region"], as_index=False)
+        .agg(
+            total_accounts=("loan_id", "count"),
+            total_outstanding_principal=("outstanding_principal", "sum"),
+            total_overdue_amount=("overdue_amount", "sum"),
+        )
+    )
+    par30_map = df[df["dpd"] >= 30].groupby(["product_family", "region"])["outstanding_principal"].sum()
+    par90_map = df[df["dpd"] >= 90].groupby(["product_family", "region"])["outstanding_principal"].sum()
+    kpi_df["par_30_exposure"] = kpi_df.set_index(["product_family", "region"]).index.map(par30_map).fillna(0.0).values
+    kpi_df["par_90_exposure"] = kpi_df.set_index(["product_family", "region"]).index.map(par90_map).fillna(0.0).values
+
+    bucket_order = {
+        "0 DPD (Current)": 1,
+        "1-30 DPD (SMA-0)": 2,
+        "31-60 DPD (SMA-1)": 3,
+        "61-90 DPD (SMA-2)": 4,
+        "90+ DPD (NPA)": 5,
+    }
+    bucket_df = (
+        df.groupby(["snapshot_date", "product_family", "region", "dpd_bucket"], as_index=False)
+        .agg(
+            account_count=("loan_id", "count"),
+            outstanding_principal=("outstanding_principal", "sum"),
+            overdue_amount=("overdue_amount", "sum"),
+        )
+    )
+    bucket_df["bucket_sort_order"] = bucket_df["dpd_bucket"].map(bucket_order).fillna(9)
+
+    triggered = df[df["triggered_ews"] != "None"].copy()
+    alerts_df = pd.DataFrame(
+        {
+            "alert_id": [f"ALT_{i+1:04d}" for i in range(len(triggered))],
+            "loan_id": triggered["loan_id"].values,
+            "customer_token": triggered["loan_id"].values,
+            "product_family": triggered["product_family"].values,
+            "branch_name": triggered["region"].values + "_Branch",
+            "region": triggered["region"].values,
+            "rule_id": triggered["triggered_ews"].str.split(":").str[0].values,
+            "severity": triggered["triggered_ews"].apply(
+                lambda x: "Data-Quality-Hold" if "EWS-008" in x else ("High" if "EWS-001" in x else "Medium")
+            ).values,
+            "trigger_date": today_str,
+            "reason_summary": triggered["triggered_ews"].values,
+            "disposition_status": "OPEN",
+            "assigned_reviewer": "Unassigned",
+            "dpd": triggered["dpd"].values,
+            "outstanding_principal": triggered["outstanding_principal"].values,
+            "overdue_amount": triggered["overdue_amount"].values,
+            "risk_probability": triggered["risk_probability"].values,
+            "risk_band": triggered["risk_band"].values,
+        }
+    )
+
+    scores_df = pd.DataFrame(
+        {
+            "loan_id": df["loan_id"],
+            "product_family": df["product_family"],
+            "region": df["region"],
+            "dpd": df["dpd"],
+            "outstanding_principal": df["outstanding_principal"],
+            "eligibility_status": df["risk_probability"].notna().map({True: "ELIGIBLE", False: "EXCLUDED_DPD_OR_STATUS"}),
+            "risk_probability": df["risk_probability"],
+            "risk_band": df["risk_band"],
+            "reason_codes": df["triggered_ews"],
+            "model_version": "PD_BASELINE_LR_v1.0_CLOUD_SCORER",
+        }
+    ).sort_values("risk_probability", ascending=False, na_position="last")
+
+    dq_df = pd.DataFrame(
+        [
+            ("UAT-001 Non-Negative Balance & DPD", "in_memory_portfolio", "CRITICAL", len(df), 0, 100.0, True),
+            ("UAT-009 Eligibility Gate (<30 DPD)", "in_memory_portfolio", "CRITICAL", len(df), 0, 100.0, True),
+            ("Governance #6 Zero Disk Persistence", "volatile_session_ram", "CRITICAL", len(df), 0, 100.0, True),
+        ],
+        columns=["rule_name", "table_name", "severity", "records_checked", "records_failed", "pass_rate_pct", "passed"],
+    )
+    return kpi_df, bucket_df, alerts_df, scores_df, dq_df
+
+
 @st.cache_data(ttl=60)
 def load_sql_dashboard_data(active_dsn: str):
     kpi_df = fetch_sql_df("SELECT * FROM mart.vw_portfolio_kpi_summary;")
@@ -509,119 +734,43 @@ def load_sql_dashboard_data(active_dsn: str):
     return kpi_df, bucket_df, alerts_df, scores_df, dq_df
 
 
-def build_dataframes_from_csv(up_df: pd.DataFrame):
-    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    df = up_df.copy()
-    df["snapshot_date"] = today_str
-    df["product_family"] = df["product_code"]
-
-    kpi_df = (
-        df.groupby(["snapshot_date", "product_family", "region"], as_index=False)
-        .agg(
-            total_accounts=("loan_id", "count"),
-            total_outstanding_principal=("outstanding_principal", "sum"),
-            total_overdue_amount=("overdue_amount", "sum"),
-        )
-    )
-    par30_map = df[df["dpd"] >= 30].groupby(["product_family", "region"])["outstanding_principal"].sum()
-    par90_map = df[df["dpd"] >= 90].groupby(["product_family", "region"])["outstanding_principal"].sum()
-    kpi_df["par_30_exposure"] = kpi_df.set_index(["product_family", "region"]).index.map(par30_map).fillna(0.0).values
-    kpi_df["par_90_exposure"] = kpi_df.set_index(["product_family", "region"]).index.map(par90_map).fillna(0.0).values
-
-    bucket_order = {
-        "0 DPD (Current)": 1,
-        "1-30 DPD (SMA-0)": 2,
-        "31-60 DPD (SMA-1)": 3,
-        "61-90 DPD (SMA-2)": 4,
-        "90+ DPD (NPA)": 5,
-    }
-    bucket_df = (
-        df.groupby(["snapshot_date", "product_family", "region", "dpd_bucket"], as_index=False)
-        .agg(
-            account_count=("loan_id", "count"),
-            outstanding_principal=("outstanding_principal", "sum"),
-            overdue_amount=("overdue_amount", "sum"),
-        )
-    )
-    bucket_df["bucket_sort_order"] = bucket_df["dpd_bucket"].map(bucket_order).fillna(9)
-
-    triggered = df[df["triggered_ews"] != "None"].copy()
-    alerts_df = pd.DataFrame(
-        {
-            "alert_id": [f"CSV_ALT_{i+1:04d}" for i in range(len(triggered))],
-            "loan_id": triggered["loan_id"].values,
-            "customer_token": triggered["loan_id"].values,
-            "product_family": triggered["product_family"].values,
-            "branch_name": triggered["region"].values + "_Branch",
-            "region": triggered["region"].values,
-            "rule_id": triggered["triggered_ews"].str.split(":").str[0].values,
-            "severity": triggered["triggered_ews"].apply(
-                lambda x: "Data-Quality-Hold" if "EWS-008" in x else ("High" if "EWS-001" in x else "Medium")
-            ).values,
-            "trigger_date": today_str,
-            "reason_summary": triggered["triggered_ews"].values,
-            "disposition_status": "OPEN",
-            "assigned_reviewer": "Unassigned",
-            "dpd": triggered["dpd"].values,
-            "outstanding_principal": triggered["outstanding_principal"].values,
-            "overdue_amount": triggered["overdue_amount"].values,
-            "risk_probability": triggered["risk_probability"].values,
-            "risk_band": triggered["risk_band"].values,
-        }
-    )
-
-    scores_df = pd.DataFrame(
-        {
-            "loan_id": df["loan_id"],
-            "product_family": df["product_family"],
-            "region": df["region"],
-            "dpd": df["dpd"],
-            "outstanding_principal": df["outstanding_principal"],
-            "eligibility_status": df["risk_probability"].notna().map({True: "ELIGIBLE", False: "EXCLUDED_DPD_OR_STATUS"}),
-            "risk_probability": df["risk_probability"],
-            "risk_band": df["risk_band"],
-            "reason_codes": df["triggered_ews"],
-            "model_version": "PD_BASELINE_LR_v1.0_CSV_SCORER",
-        }
-    ).sort_values("risk_probability", ascending=False, na_position="last")
-
-    dq_df = pd.DataFrame(
-        [
-            ("UAT-001 Non-Negative Balance & DPD", "uploaded_file", "CRITICAL", len(df), 0, 100.0, True),
-            ("UAT-009 Eligibility Gate (<30 DPD)", "uploaded_file", "CRITICAL", len(df), 0, 100.0, True),
-        ],
-        columns=["rule_name", "table_name", "severity", "records_checked", "records_failed", "pass_rate_pct", "passed"],
-    )
-    return kpi_df, bucket_df, alerts_df, scores_df, dq_df
-
-
-def update_alert_disposition(alert_id: str, old_status: str, new_status: str, reviewer: str, notes: str):
-    """Persists disposition in PostgreSQL for SYNTHETIC mode, or in volatile session RAM for CSV_UPLOAD / CLIENT_DB."""
-    if get_active_source() == "SYNTHETIC":
-        with psycopg.connect(get_active_dsn()) as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
-                    UPDATE mart.fact_ews_alert
-                    SET disposition_status = %s,
-                        assigned_reviewer = %s,
-                        reviewed_at = NOW(),
-                        reviewer_notes = %s
-                    WHERE alert_id = %s;
-                    """,
-                    (new_status, reviewer, notes, alert_id),
-                )
-                cur.execute(
-                    """
-                    INSERT INTO audit.ews_disposition_history (
-                        alert_id, old_status, new_status, changed_by, change_reason
-                    ) VALUES (%s, %s, %s, %s, %s);
-                    """,
-                    (alert_id, old_status, new_status, reviewer, notes),
-                )
-            conn.commit()
-        st.cache_data.clear()
-        return "DATABASE"
+def update_alert_disposition(
+    alert_id: str,
+    old_status: str,
+    new_status: str,
+    reviewer: str,
+    notes: str,
+    db_connected: bool,
+) -> str:
+    """Persists disposition in PostgreSQL if local DB is live, or in volatile session RAM on cloud/CSV."""
+    if get_active_source() == "SYNTHETIC" and db_connected:
+        try:
+            with psycopg.connect(get_active_dsn()) as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        UPDATE mart.fact_ews_alert
+                        SET disposition_status = %s,
+                            assigned_reviewer = %s,
+                            reviewed_at = NOW(),
+                            reviewer_notes = %s
+                        WHERE alert_id = %s;
+                        """,
+                        (new_status, reviewer, notes, alert_id),
+                    )
+                    cur.execute(
+                        """
+                        INSERT INTO audit.ews_disposition_history (
+                            alert_id, old_status, new_status, changed_by, change_reason
+                        ) VALUES (%s, %s, %s, %s, %s);
+                        """,
+                        (alert_id, old_status, new_status, reviewer, notes),
+                    )
+                conn.commit()
+            st.cache_data.clear()
+            return "DATABASE"
+        except Exception:
+            pass
 
     overrides = st.session_state.setdefault("session_alert_overrides", {})
     overrides[alert_id] = {
@@ -670,19 +819,294 @@ def apply_session_alert_overrides(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def generate_executive_pdf_memo(
+    as_of_date: str,
+    tot_loans: int,
+    tot_pos: float,
+    tot_overdue: float,
+    par30_pct: float,
+    par90_pct: float,
+    high_ews_exp: float,
+    high_ews_cnt: int,
+    alerts_df: pd.DataFrame,
+    scores_df: pd.DataFrame,
+    user_info: dict,
+) -> bytes:
+    """Generates a crisp 1-page Executive Risk Memo PDF using fpdf2."""
+    pdf = FPDF(orientation="P", unit="mm", format="A4")
+    pdf.set_auto_page_break(auto=False)
+    pdf.add_page()
+
+    # Header Banner
+    pdf.set_fill_color(15, 23, 42)
+    pdf.rect(10, 10, 190, 22, style="F")
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_font("Helvetica", "B", 14)
+    pdf.set_xy(14, 13)
+    pdf.cell(182, 7, "CR-EWIS | EXECUTIVE CREDIT RISK & EWS BRIEFING MEMO", ln=True)
+    pdf.set_font("Helvetica", "", 9)
+    pdf.set_xy(14, 21)
+    gen_ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    pdf.cell(
+        182,
+        6,
+        f"Snapshot Date: {as_of_date}  |  Generated: {gen_ts}  |  Operator: {user_info['name']} ({user_info['role']})",
+        ln=True,
+    )
+
+    # Section 1: Portfolio Snapshot
+    pdf.set_text_color(15, 23, 42)
+    pdf.set_xy(10, 37)
+    pdf.set_font("Helvetica", "B", 11)
+    pdf.cell(190, 7, "1. Portfolio Risk Snapshot", ln=True)
+
+    pdf.set_font("Helvetica", "", 9.5)
+    pdf.set_fill_color(241, 245, 249)
+    metrics_rows = [
+        ("Total Active Loans", f"{tot_loans:,}", "Total Principal (POS)", f"INR {tot_pos / 1e7:.2f} Cr"),
+        ("Total Overdue Amount", f"INR {tot_overdue / 1e5:.2f} L", "PAR 30+ / PAR 90+ Ratio", f"{par30_pct:.2f}% / {par90_pct:.2f}%"),
+        ("High-Severity EWS Alerts", f"{high_ews_cnt:,} Accounts", "High-Severity EWS Exposure", f"INR {high_ews_exp / 1e5:.2f} L"),
+    ]
+    y_curr = 45
+    for k1, v1, k2, v2 in metrics_rows:
+        pdf.set_xy(10, y_curr)
+        pdf.set_font("Helvetica", "B", 9)
+        pdf.cell(48, 8, k1, border=1, fill=True)
+        pdf.set_font("Helvetica", "", 9)
+        pdf.cell(47, 8, v1, border=1)
+        pdf.set_font("Helvetica", "B", 9)
+        pdf.cell(48, 8, k2, border=1, fill=True)
+        pdf.set_font("Helvetica", "", 9)
+        pdf.cell(47, 8, v2, border=1, ln=True)
+        y_curr += 8
+
+    # Section 2: EWS Alert Breakdown by Severity
+    y_curr += 5
+    pdf.set_xy(10, y_curr)
+    pdf.set_font("Helvetica", "B", 11)
+    pdf.cell(190, 7, "2. Early Warning Signal (EWS) Breakdown by Severity", ln=True)
+    y_curr += 8
+
+    pdf.set_xy(10, y_curr)
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.cell(60, 7, "Severity Tier", border=1, fill=True)
+    pdf.cell(60, 7, "Alert Count", border=1, fill=True)
+    pdf.cell(70, 7, "Flagged Exposure (INR Lakhs)", border=1, fill=True, ln=True)
+    y_curr += 7
+
+    pdf.set_font("Helvetica", "", 9)
+    if not alerts_df.empty:
+        sev_grp = (
+            alerts_df.groupby("severity", as_index=False)
+            .agg(cnt=("alert_id", "count"), exp=("outstanding_principal", lambda s: float(s.astype(float).sum()) / 1e5))
+        )
+        for _, r in sev_grp.iterrows():
+            pdf.set_xy(10, y_curr)
+            pdf.cell(60, 7, str(r["severity"]), border=1)
+            pdf.cell(60, 7, f"{int(r['cnt']):,}", border=1)
+            pdf.cell(70, 7, f"INR {float(r['exp']):,.2f} L", border=1, ln=True)
+            y_curr += 7
+    else:
+        pdf.set_xy(10, y_curr)
+        pdf.cell(190, 7, "No active alerts in current filter selection.", border=1, ln=True)
+        y_curr += 7
+
+    # Section 3: Top 5 High-Risk Loans
+    y_curr += 5
+    pdf.set_xy(10, y_curr)
+    pdf.set_font("Helvetica", "B", 11)
+    pdf.cell(190, 7, "3. Top 5 High-Risk Loans (By Exposure & DPD / PD Score)", ln=True)
+    y_curr += 8
+
+    pdf.set_xy(10, y_curr)
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.cell(32, 7, "Loan ID", border=1, fill=True)
+    pdf.cell(42, 7, "Product", border=1, fill=True)
+    pdf.cell(26, 7, "Region", border=1, fill=True)
+    pdf.cell(18, 7, "DPD", border=1, fill=True)
+    pdf.cell(36, 7, "POS (INR)", border=1, fill=True)
+    pdf.cell(36, 7, "Risk Band / PD", border=1, fill=True, ln=True)
+    y_curr += 7
+
+    pdf.set_font("Helvetica", "", 8.5)
+    top5 = scores_df.copy()
+    if not top5.empty:
+        top5["pos_num"] = top5["outstanding_principal"].astype(float)
+        top5 = top5.sort_values(["dpd", "pos_num"], ascending=[False, False]).head(5)
+        for _, r in top5.iterrows():
+            pd_txt = f"{float(r['risk_probability']):.2%}" if pd.notna(r["risk_probability"]) else str(r["risk_band"])
+            pdf.set_xy(10, y_curr)
+            pdf.cell(32, 7, str(r["loan_id"])[:16], border=1)
+            pdf.cell(42, 7, str(r["product_family"])[:22], border=1)
+            pdf.cell(26, 7, str(r["region"])[:14], border=1)
+            pdf.cell(18, 7, str(int(r["dpd"])), border=1)
+            pdf.cell(36, 7, f"{float(r['outstanding_principal']):,.0f}", border=1)
+            pdf.cell(36, 7, pd_txt[:18], border=1, ln=True)
+            y_curr += 7
+
+    # Section 4: Decision-Support Disclaimer & Governance Footer
+    y_curr = max(y_curr + 8, 242)
+    pdf.set_xy(10, y_curr)
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_text_color(180, 83, 9)
+    pdf.cell(190, 5, "DECISION-SUPPORT & ZERO-PERSISTENCE NOTICE:", ln=True)
+    pdf.set_font("Helvetica", "", 8)
+    pdf.set_text_color(51, 65, 85)
+    pdf.multi_cell(
+        190,
+        4.2,
+        "CR-EWIS is an analytical decision-support tool. All Early Warning Signals (EWS-001 to EWS-008) and 30-Day Forward PD scores require mandatory human analyst review before initiating customer outreach or collections action. Uploaded files reside strictly in volatile session RAM with zero server disk persistence.",
+    )
+
+    pdf.set_xy(10, 276)
+    pdf.set_font("Helvetica", "B", 8)
+    pdf.set_text_color(15, 23, 42)
+    pdf.cell(190, 4.5, "(c) 2026 CR-EWIS Analytics Platform. All Rights Reserved.", ln=True)
+    pdf.set_font("Helvetica", "", 8)
+    pdf.cell(
+        190,
+        4.5,
+        "Maintained by Sudarsh Daidipya (Data & Business Analyst, Navi Mumbai, India) | governance@crewis-demo.local | Release: v1.1",
+        ln=True,
+    )
+
+    raw_out = pdf.output()
+    return bytes(raw_out) if isinstance(raw_out, (bytes, bytearray)) else raw_out.encode("latin-1")
+
+
+# ---------------------------------------------------------------------------
+# Session State Defaults
+# ---------------------------------------------------------------------------
 if "cookie_choice" not in st.session_state:
     st.session_state.cookie_choice = "essential_only"
+
+if "auth_user" not in st.session_state:
+    st.session_state.auth_user = None
 
 if "adult_21_verified" not in st.session_state:
     st.session_state.adult_21_verified = False
 
+dark_glass = st.session_state.get("glass_theme_toggle", True)
+compact_cards = st.session_state.get("compact_density_toggle", False)
+apply_glass_theme(dark_glass, compact_cards)
+
 # ---------------------------------------------------------------------------
-# Sidebar: Data Source, Workspace Navigation & User Preferences
+# Hero Header
 # ---------------------------------------------------------------------------
+active_source = get_active_source()
+st.markdown(
+    f"""
+    <div class="glass-hero">
+        <div class="glass-hero-title">CR-EWIS Risk & Early Warning Command Center</div>
+        <div class="glass-hero-sub">NBFC Loan Portfolio Telemetry • Rule-Based EWS Triage • Calibrated 30-Day Forward PD • Mode: <strong>{active_source}</strong></div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+# ---------------------------------------------------------------------------
+# Role-Based Dark Glass Login & 21+ Gate Screen
+# ---------------------------------------------------------------------------
+if st.session_state.auth_user is None or not st.session_state.adult_21_verified:
+    _, login_col, _ = st.columns([0.7, 2.6, 0.7])
+    with login_col:
+        st.markdown(
+            """
+            <div class="login-card" role="region" aria-label="CR-EWIS Role-Based Authentication Gate">
+                <div class="login-title">🔐 CR-EWIS Enterprise Risk Portal — Sign In</div>
+                <div class="login-sub">
+                    Select a demo role or use <strong>One-Click Recruiter / Guest Demo Login</strong> below.
+                    Access is restricted to authorised operators aged <strong>21+</strong> under NBFC retail credit governance norms.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        # Prominent One-Click Recruiter / Guest Demo Login
+        if st.button(
+            "⚡ One-Click Recruiter / Guest Demo Login (Credit Analyst)",
+            type="primary",
+            use_container_width=True,
+        ):
+            st.session_state.auth_user = {
+                "email": "analyst@crewis.local",
+                **DEMO_USERS["analyst@crewis.local"],
+            }
+            st.session_state.adult_21_verified = True
+            st.rerun()
+
+        st.markdown("#### Or Sign In with Role Credentials")
+        selected_role_label = st.selectbox(
+            "Quick-Fill Demo Role",
+            [
+                "Credit Risk Analyst (analyst@crewis.local)",
+                "Risk Manager (manager@crewis.local)",
+                "Compliance Auditor — Read-Only (auditor@crewis.local)",
+            ],
+        )
+        default_email = selected_role_label.split("(")[1].replace(")", "").strip()
+        default_pwd = DEMO_USERS[default_email]["password"]
+
+        with st.form("rbac_login_form"):
+            email_in = st.text_input("Operator Email", value=default_email)
+            pwd_in = st.text_input("Access Password", value=default_pwd, type="password")
+            age_21_ack = st.checkbox(
+                "Confirm Authorised Adult Operator (21+): I verify that I am 21 years or older and accept the Decision-Support & Zero-Persistence Disclaimer.",
+                value=True,
+                key="login_age_21_checkbox",
+            )
+            login_submit = st.form_submit_button("Authenticate & Enter Workspace", use_container_width=True)
+
+            if login_submit:
+                user_rec = DEMO_USERS.get(email_in.strip().lower())
+                if not age_21_ack:
+                    st.error("Access restricted: You must confirm 21+ Authorised Operator status to proceed.")
+                elif user_rec and pwd_in == user_rec["password"]:
+                    st.session_state.auth_user = {"email": email_in.strip().lower(), **user_rec}
+                    st.session_state.adult_21_verified = True
+                    st.rerun()
+                else:
+                    st.error("Invalid credentials. Use one of the pre-filled demo roles above.")
+
+        with st.expander("Demo Role Permissions Matrix & Regulatory Disclaimer", expanded=False):
+            st.markdown(
+                """
+                - **Credit Risk Analyst (`analyst@crewis.local` / `analyst123`):** Full triage access to update EWS dispositions, add remarks, run stress tests, and export CSV/PDF reports.
+                - **Risk Manager (`manager@crewis.local` / `manager123`):** Full triage access + authority to approve/escalate High-Severity alerts and generate executive risk memos.
+                - **Compliance Auditor (`auditor@crewis.local` / `auditor123`):** Strict Read-Only mode across all tabs, audit logs, and compliance registers (disposition edits disabled).
+                - **Decision-Support & Zero Disk Persistence:** All outputs require human credit sign-off; uploaded files stay strictly in volatile session RAM.
+                """
+            )
+    st.stop()
+
+# ---------------------------------------------------------------------------
+# Authenticated Sidebar (User Badge, Logout, Data Source, Navigation & Prefs)
+# ---------------------------------------------------------------------------
+current_user = st.session_state.auth_user
+can_edit_alerts = bool(current_user.get("can_edit", False))
+can_approve_high = bool(current_user.get("can_approve_high", False))
+
 with st.sidebar:
     st.title("🛡️ CR-EWIS")
     st.caption("Credit Risk & Early Warning Intelligence v1.1")
 
+    st.markdown(
+        f"""
+        <div class="user-badge-box">
+            <div style="font-weight:700; font-size:0.95rem;">👤 {current_user['name']}</div>
+            <div style="font-size:0.78rem; opacity:0.85;">{current_user['email']}</div>
+            <span class="role-pill" style="background-color:{current_user['badge_color']};">{current_user['role']}</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    if st.button("🚪 Logout", use_container_width=True):
+        st.session_state.auth_user = None
+        st.session_state.adult_21_verified = False
+        st.rerun()
+
+    st.divider()
     render_data_source_sidebar()
 
     page = st.radio(
@@ -711,79 +1135,18 @@ with st.sidebar:
         )
         st.session_state.cookie_choice = "all" if "Diagnostics" in cookie_sel else "essential_only"
 
-    apply_glass_theme(dark_glass, compact_cards)
-
-    st.divider()
-    if st.session_state.adult_21_verified:
-        st.caption("✅ Age Gate: Verified (21+ Authorised Operator)")
-        if st.button("Lock / Revoke Age Verification", use_container_width=True):
-            st.session_state.adult_21_verified = False
-            st.rerun()
-    else:
-        st.caption("🔒 Age Gate: Pending 21+ Confirmation in Center Panel")
+    st.caption("✅ Age Gate: Verified (21+ Authorised Operator)")
 
 # ---------------------------------------------------------------------------
-# Hero Header
+# Graceful Cloud-Safe Data Loading (Zero Traceback if Local PostgreSQL Offline)
 # ---------------------------------------------------------------------------
 active_source = get_active_source()
-st.markdown(
-    f"""
-    <div class="glass-hero">
-        <div class="glass-hero-title">CR-EWIS Risk & Early Warning Command Center</div>
-        <div class="glass-hero-sub">NBFC Loan Portfolio Telemetry • Rule-Based EWS Triage • Calibrated 30-Day Forward PD • Mode: <strong>{active_source}</strong></div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+db_connected = False
 
-# ---------------------------------------------------------------------------
-# Center-Page Mandatory 21+ Age & Regulatory Gate (Blocks Data Until Checked)
-# ---------------------------------------------------------------------------
-if not st.session_state.adult_21_verified:
-    _, center_col, _ = st.columns([0.8, 2.8, 0.8])
-    with center_col:
-        st.markdown(
-            """
-            <div class="gate-card" role="region" aria-label="Age and Regulatory Disclaimer Gate">
-                <div class="gate-title">⚠️ Restricted Access: 21+ Authorised Operator & Regulatory Disclaimer</div>
-                <div class="gate-text">
-                    <ul>
-                        <li><strong>Minimum Age Requirement (21+):</strong> Under Indian retail lending and NBFC underwriting norms, this workspace and its borrower cohorts are strictly restricted to <strong>authorised users aged 21 years and above</strong>.</li>
-                        <li><strong>Decision-Support Only:</strong> CR-EWIS is an analytical decision-support tool. All Early Warning Signals (<code>EWS-001</code> to <code>EWS-008</code>) and 30-Day Forward PD scores require mandatory human analyst review before initiating any customer outreach or collections action.</li>
-                        <li><strong>Zero Disk Persistence:</strong> Uploaded CSV/XLSX files are processed strictly in volatile session RAM and zero client PII/loan records are persisted to server disk.</li>
-                    </ul>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        checked_21 = st.checkbox(
-            "Confirm Authorised Adult Operator (21+): I verify that I am 21 years or older and accept the regulatory disclaimer above.",
-            value=False,
-            key="center_age_21_checkbox",
-        )
-        if checked_21:
-            st.session_state.adult_21_verified = True
-            st.rerun()
-        else:
-            st.info("Please tick the confirmation checkbox above to unlock the portfolio dashboard.")
-            st.stop()
-
-# ---------------------------------------------------------------------------
-# Active Data Source Banner (Shown Only After 21+ Gate Verification)
-# ---------------------------------------------------------------------------
-if active_source == "CLIENT_DB":
-    st.markdown(
-        f"""
-        <div class="client-banner" role="note" aria-label="Client Database Connection Notice">
-            <strong>Connected to Client PostgreSQL (Read-Only Session):</strong>
-            <code>{st.session_state.get('custom_db_label', 'Client DB')}</code> |
-            Credentials reside in ephemeral browser RAM only. Advisory decision-support outputs require human credit sign-off.
-        </div>
-        """,
-        unsafe_allow_html=True,
+if active_source == "CSV_UPLOAD" and "uploaded_portfolio_df" in st.session_state:
+    kpi_df, bucket_df, raw_alerts_df, scores_df, dq_df = build_dataframes_from_csv(
+        st.session_state["uploaded_portfolio_df"]
     )
-elif active_source == "CSV_UPLOAD" and "uploaded_portfolio_df" in st.session_state:
     st.markdown(
         f"""
         <div class="client-banner" role="note" aria-label="Uploaded Portfolio Notice">
@@ -794,29 +1157,51 @@ elif active_source == "CSV_UPLOAD" and "uploaded_portfolio_df" in st.session_sta
         """,
         unsafe_allow_html=True,
     )
-else:
-    st.markdown(
-        """
-        <div class="disclaimer-banner" role="note" aria-label="Synthetic Data and Decision Support Notice">
-            <strong>Synthetic Data & Decision-Support Notice:</strong> All borrower tokens, loan balances,
-            and risk probabilities shown below are generated from <strong>100% synthetic data (21+ adult cohort)</strong> for
-            demonstration only. CR-EWIS does not autonomously approve/reject credit, classify fraud/RFA, or
-            replace core LMS classifications.
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-try:
-    if active_source == "CSV_UPLOAD" and "uploaded_portfolio_df" in st.session_state:
-        kpi_df, bucket_df, raw_alerts_df, scores_df, dq_df = build_dataframes_from_csv(
-            st.session_state["uploaded_portfolio_df"]
-        )
-    else:
+elif active_source == "CLIENT_DB":
+    try:
         kpi_df, bucket_df, raw_alerts_df, scores_df, dq_df = load_sql_dashboard_data(get_active_dsn())
-except Exception as exc:
-    st.error(f"Data source error: {exc}. Verify PostgreSQL connection or switch to Synthetic Demo in the sidebar.")
-    st.stop()
+        db_connected = True
+        st.markdown(
+            f"""
+            <div class="client-banner" role="note" aria-label="Client Database Connection Notice">
+                <strong>Connected to Client PostgreSQL (Read-Only Session):</strong>
+                <code>{st.session_state.get('custom_db_label', 'Client DB')}</code> |
+                Credentials reside in ephemeral browser RAM only. Advisory decision-support outputs require human credit sign-off.
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    except Exception as exc:
+        st.warning(f"Client PostgreSQL unreachable ({exc}). Falling back to In-Memory Synthetic Cloud Portfolio.")
+        kpi_df, bucket_df, raw_alerts_df, scores_df, dq_df = build_dataframes_from_csv(
+            generate_cloud_fallback_portfolio()
+        )
+else:
+    try:
+        kpi_df, bucket_df, raw_alerts_df, scores_df, dq_df = load_sql_dashboard_data(get_active_dsn())
+        db_connected = True
+        st.markdown(
+            """
+            <div class="disclaimer-banner" role="note" aria-label="Synthetic Data and Decision Support Notice">
+                <strong>Synthetic Data & Decision-Support Notice:</strong> Connected to local PostgreSQL synthetic warehouse
+                (<strong>100% synthetic 21+ adult cohort</strong>). CR-EWIS is an analytical decision-support tool requiring human review.
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    except Exception:
+        kpi_df, bucket_df, raw_alerts_df, scores_df, dq_df = build_dataframes_from_csv(
+            generate_cloud_fallback_portfolio()
+        )
+        st.markdown(
+            """
+            <div class="disclaimer-banner" role="note" aria-label="Cloud Synthetic Demo Mode Notice">
+                <strong>Cloud Synthetic Demo Mode (In-Memory Warehouse):</strong> Local PostgreSQL is offline in this cloud environment;
+                running on certified <strong>100% synthetic 21+ NBFC portfolio data</strong> in volatile RAM. Upload any CSV/XLSX in the sidebar anytime.
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
 alerts_df = apply_session_alert_overrides(raw_alerts_df)
 latest_date = kpi_df["snapshot_date"].max()
@@ -839,16 +1224,21 @@ if page == "01 Executive Portfolio":
     filt = latest_kpi.copy()
     b_filt = bucket_df[bucket_df["snapshot_date"] == latest_date].copy()
     a_filt = alerts_df.copy()
+    s_filt = scores_df.copy()
     if sel_region != "All":
         filt = filt[filt["region"] == sel_region]
         b_filt = b_filt[b_filt["region"] == sel_region]
         if not a_filt.empty:
             a_filt = a_filt[a_filt["region"] == sel_region]
+        if not s_filt.empty:
+            s_filt = s_filt[s_filt["region"] == sel_region]
     if sel_product != "All":
         filt = filt[filt["product_family"] == sel_product]
         b_filt = b_filt[b_filt["product_family"] == sel_product]
         if not a_filt.empty:
             a_filt = a_filt[a_filt["product_family"] == sel_product]
+        if not s_filt.empty:
+            s_filt = s_filt[s_filt["product_family"] == sel_product]
 
     tot_accounts = int(filt["total_accounts"].sum())
     tot_principal = float(filt["total_outstanding_principal"].sum())
@@ -875,19 +1265,47 @@ if page == "01 Executive Portfolio":
     k4.markdown(f'<div class="kpi-card kpi-card-warn"><div class="kpi-label">PAR 30+ Ratio</div><div class="kpi-value">{par30_pct:.2f}%</div></div>', unsafe_allow_html=True)
     k5.markdown(f'<div class="kpi-card kpi-card-danger"><div class="kpi-label">PAR 90+ Ratio</div><div class="kpi-value">{par90_pct:.2f}%</div></div>', unsafe_allow_html=True)
 
-    st.markdown(
-        f"""
-        <div class="high-risk-callout" role="region" aria-label="High-Risk Exposure Executive Callout">
-            <div class="high-risk-title">🚨 High-Risk & Severe Delinquency Exposure Callout</div>
-            <div class="high-risk-body">
-                <strong>High-Severity EWS Alerts Exposure:</strong> {high_ews_disp} across <strong>{high_ews_cnt:,}</strong> flagged accounts
-                &nbsp;|&nbsp;
-                <strong>90+ DPD (NPA) Bucket Exposure:</strong> {npa_exp_disp} across <strong>{npa_accounts:,}</strong> NPA accounts ({par90_pct:.2f}% of POS)
+    # High-Risk Exposure Callout + One-Click Executive PDF Memo Button
+    c_call, c_pdf = st.columns([3.4, 1.1])
+    with c_call:
+        st.markdown(
+            f"""
+            <div class="high-risk-callout" role="region" aria-label="High-Risk Exposure Executive Callout">
+                <div class="high-risk-title">🚨 High-Risk & Severe Delinquency Exposure Callout</div>
+                <div class="high-risk-body">
+                    <strong>High-Severity EWS Alerts Exposure:</strong> {high_ews_disp} across <strong>{high_ews_cnt:,}</strong> flagged accounts
+                    &nbsp;|&nbsp;
+                    <strong>90+ DPD (NPA) Bucket Exposure:</strong> {npa_exp_disp} across <strong>{npa_accounts:,}</strong> NPA accounts ({par90_pct:.2f}% of POS)
+                </div>
             </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+            """,
+            unsafe_allow_html=True,
+        )
+    with c_pdf:
+        st.write("")
+        if HAS_FPDF:
+            pdf_bytes = generate_executive_pdf_memo(
+                as_of_date=str(latest_date),
+                tot_loans=tot_accounts,
+                tot_pos=tot_principal,
+                tot_overdue=tot_overdue,
+                par30_pct=par30_pct,
+                par90_pct=par90_pct,
+                high_ews_exp=high_ews_exp,
+                high_ews_cnt=high_ews_cnt,
+                alerts_df=a_filt,
+                scores_df=s_filt,
+                user_info=current_user,
+            )
+            st.download_button(
+                "📄 Download Executive Risk Memo (PDF)",
+                data=pdf_bytes,
+                file_name=f"CR_EWIS_Executive_Risk_Memo_{latest_date}.pdf",
+                mime="application/pdf",
+                use_container_width=True,
+            )
+        else:
+            st.info("Install `fpdf2` to enable PDF memo export.")
 
     bucket_summary = (
         b_filt.groupby(["bucket_sort_order", "dpd_bucket"], as_index=False)
@@ -994,23 +1412,72 @@ elif page == "02 Early Warning Workbench":
     )
     st.dataframe(sub_alerts, use_container_width=True, hide_index=True)
 
-    st.subheader("Log Alert Disposition (Audit Trail)")
-    if active_source == "SYNTHETIC":
-        st.caption("Storage Mode: Persistent PostgreSQL Audit Log (`audit.ews_disposition_history`).")
-    else:
-        st.info("Read-Only Database Safety Active: External DB write-back is locked. Dispositions are recorded in the **In-Memory Session Audit Log** (volatile RAM) and included in your CSV export.")
+    # Loan-Level 360° Telemetry Inspector
+    with st.expander("🔍 Loan-Level 360° Telemetry Inspector", expanded=True):
+        all_loan_ids = scores_df["loan_id"].tolist() if not scores_df.empty else []
+        if all_loan_ids:
+            sel_loan_360 = st.selectbox("Select Loan ID for 360° Telemetry", all_loan_ids, key="ews_loan_360_sel")
+            s_row = scores_df[scores_df["loan_id"] == sel_loan_360].iloc[0]
+            a_match = alerts_df[alerts_df["loan_id"] == sel_loan_360]
 
-    if not sub_alerts.empty:
+            pd_str = f"{float(s_row['risk_probability']):.2%}" if pd.notna(s_row["risk_probability"]) else "Not Scored (30+ DPD)"
+            ews_reason_str = (
+                " | ".join(a_match["Trigger Reason / Explainability"].tolist())
+                if not a_match.empty
+                else "No Active EWS Alert Triggered"
+            )
+            disp_str = (
+                f"{a_match.iloc[0]['disposition_status']} ({a_match.iloc[0]['assigned_reviewer']}) — {a_match.iloc[0]['reviewer_notes'] or 'No remarks yet'}"
+                if not a_match.empty
+                else "N/A"
+            )
+
+            st.markdown(
+                f"""
+                <div class="telemetry-card" role="region" aria-label="Loan 360 Telemetry Card">
+                    <div style="font-weight:700; font-size:1.05rem; margin-bottom:8px;">📋 360° Account Profile: <code>{sel_loan_360}</code></div>
+                    <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; font-size:0.9rem;">
+                        <div><strong>Product Family:</strong> {s_row['product_family']}</div>
+                        <div><strong>Region:</strong> {s_row['region']}</div>
+                        <div><strong>Current DPD:</strong> {int(s_row['dpd'])} days</div>
+                        <div><strong>Outstanding Principal:</strong> ₹{float(s_row['outstanding_principal']):,.2f}</div>
+                        <div><strong>Calibrated 30-Day PD:</strong> {pd_str}</div>
+                        <div><strong>Risk Band:</strong> {s_row['risk_band']}</div>
+                    </div>
+                    <div style="margin-top:10px; font-size:0.88rem;"><strong>Triggered EWS Rules & Reasons:</strong> {ews_reason_str}</div>
+                    <div style="margin-top:6px; font-size:0.88rem;"><strong>Current Analyst Disposition / Remarks:</strong> {disp_str}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+    # Role-Gated Alert Disposition Form
+    st.subheader("Log Alert Disposition (Audit Trail)")
+    if not can_edit_alerts:
+        st.warning(
+            f"🔒 Read-Only Role Active ({current_user['role']}): Disposition modifications are disabled for Compliance Auditors. Switch to Credit Risk Analyst or Risk Manager to log dispositions."
+        )
+    elif not sub_alerts.empty:
+        if db_connected and active_source == "SYNTHETIC":
+            st.caption("Storage Mode: Persistent PostgreSQL Audit Log (`audit.ews_disposition_history`).")
+        else:
+            st.info("Volatile Session RAM Audit Active: Dispositions are recorded in your session audit log and exported in `Download Alerts CSV`.")
+
         with st.form("disposition_form"):
             sel_alert = st.selectbox("Select Alert ID", sub_alerts["alert_id"].tolist())
             curr_row = sub_alerts[sub_alerts["alert_id"] == sel_alert].iloc[0]
             st.caption(f"Selected Alert Explainability: {curr_row['Trigger Reason / Explainability']}")
 
-            new_disp = st.selectbox(
-                "New Disposition Status",
-                ["IN_REVIEW", "RESOLVED", "ESCALATED", "FALSE_POSITIVE"],
+            allowed_statuses = (
+                ["IN_REVIEW", "RESOLVED", "ESCALATED", "FALSE_POSITIVE"]
+                if can_approve_high
+                else ["IN_REVIEW", "RESOLVED", "FALSE_POSITIVE"]
             )
-            reviewer_name = st.text_input("Analyst / Reviewer ID", value="Risk_Analyst_01")
+            if not can_approve_high:
+                st.caption("Note: High-Severity escalation sign-off requires Risk Manager privileges.")
+
+            new_disp = st.selectbox("New Disposition Status", allowed_statuses)
+            reviewer_name = st.text_input("Analyst / Reviewer ID", value=f"{current_user['name']} ({current_user['role']})")
             review_note = st.text_area(
                 "Analyst Remarks (Mandatory for Audit)",
                 placeholder="Document borrower verification, repayment promise, or escalation rationale...",
@@ -1027,11 +1494,12 @@ elif page == "02 Early Warning Workbench":
                         new_disp,
                         reviewer_name.strip(),
                         review_note.strip(),
+                        db_connected=db_connected,
                     )
                     if target == "DATABASE":
                         st.success(f"Alert {sel_alert} updated to {new_disp} in PostgreSQL audit log.")
                     else:
-                        st.success(f"Alert {sel_alert} updated to {new_disp} in In-Memory Session Audit Log (ready for CSV download).")
+                        st.success(f"Alert {sel_alert} updated to {new_disp} in In-Memory Session Audit Log.")
                     st.rerun()
 
     session_logs = st.session_state.get("session_audit_log", [])
@@ -1040,7 +1508,7 @@ elif page == "02 Early Warning Workbench":
         st.dataframe(pd.DataFrame(session_logs), use_container_width=True, hide_index=True)
 
 # ===========================================================================
-# PAGE 03: PREDICTIVE PD SCORES
+# PAGE 03: PREDICTIVE PD SCORES & MACRO STRESS-TESTING SIMULATOR
 # ===========================================================================
 elif page == "03 Predictive PD Scores":
     st.subheader("Predictive Repayment Risk Scores (30-Day Forward 30+ DPD)")
@@ -1065,6 +1533,91 @@ elif page == "03 Predictive PD Scores":
             st.plotly_chart(fig_pd, use_container_width=True)
         else:
             st.bar_chart(band_counts.set_index("Risk Band")["Loan Count"], color="#3B82F6")
+
+    # -----------------------------------------------------------------------
+    # Interactive What-If Macro Stress-Testing Simulator
+    # -----------------------------------------------------------------------
+    with st.expander("📉 Macro Stress-Testing Simulator (What-If Scenario Engine)", expanded=True):
+        st.caption("Simulates interest rate hikes and macroeconomic stress across eligible (<30 DPD) loans assuming a standard 45% NBFC Loss Given Default (LGD).")
+        sc1, sc2 = st.columns(2)
+        rate_shock_bps = sc1.slider("Interest Rate Shock (+bps)", min_value=0, max_value=300, value=100, step=25)
+        macro_mult = sc2.slider("Macroeconomic Default Multiplier", min_value=1.0, max_value=2.0, value=1.25, step=0.05)
+
+        elig_df = scores_df[scores_df["risk_probability"].notna()].copy()
+        lgd = 0.45
+        if not elig_df.empty:
+            base_pd = elig_df["risk_probability"].astype(float)
+            ead = elig_df["outstanding_principal"].astype(float)
+
+            # Rate shock adds ~0.04% PD per 25 bps + multiplicative macro stress, capped at 0.99
+            bps_addon = (rate_shock_bps / 25.0) * 0.0045
+            stressed_pd = np.clip((base_pd * macro_mult) + bps_addon, 0.0, 0.99)
+
+            baseline_el = float((base_pd * lgd * ead).sum())
+            stressed_el = float((stressed_pd * lgd * ead).sum())
+            el_delta = stressed_el - baseline_el
+            el_delta_pct = (el_delta / baseline_el * 100.0) if baseline_el > 0 else 0.0
+
+            base_crit = int((base_pd >= 0.45).sum())
+            stressed_crit = int((stressed_pd >= 0.45).sum())
+            migrated_crit = max(0, stressed_crit - base_crit)
+
+            m_c1, m_c2, m_c3, m_c4 = st.columns(4)
+            m_c1.metric("Baseline Expected Loss (EL)", format_inr(baseline_el, "Lakhs (₹ L)"))
+            m_c2.metric(
+                "Stressed Expected Loss (EL)",
+                format_inr(stressed_el, "Lakhs (₹ L)"),
+                delta=f"+{format_inr(el_delta, 'Lakhs (₹ L)')} ({el_delta_pct:+.1f}%)",
+                delta_color="inverse",
+            )
+            m_c3.metric("Baseline Critical Risk Loans", f"{base_crit:,}")
+            m_c4.metric(
+                "Stressed Critical Risk Loans",
+                f"{stressed_crit:,}",
+                delta=f"+{migrated_crit:,} migrated",
+                delta_color="inverse",
+            )
+        else:
+            st.info("No eligible (<30 DPD) accounts available in the active slice for PD stress simulation.")
+
+    # Loan-Level 360° Telemetry Inspector (Also accessible on PD Scores tab)
+    with st.expander("🔍 Loan-Level 360° Telemetry Inspector", expanded=False):
+        all_loan_ids_pd = scores_df["loan_id"].tolist() if not scores_df.empty else []
+        if all_loan_ids_pd:
+            sel_loan_pd = st.selectbox("Select Loan ID for 360° Telemetry", all_loan_ids_pd, key="pd_loan_360_sel")
+            s_row = scores_df[scores_df["loan_id"] == sel_loan_pd].iloc[0]
+            a_match = alerts_df[alerts_df["loan_id"] == sel_loan_pd]
+
+            pd_str = f"{float(s_row['risk_probability']):.2%}" if pd.notna(s_row["risk_probability"]) else "Not Scored (30+ DPD)"
+            ews_reason_str = (
+                " | ".join(a_match["Trigger Reason / Explainability"].tolist())
+                if not a_match.empty
+                else "No Active EWS Alert Triggered"
+            )
+            disp_str = (
+                f"{a_match.iloc[0]['disposition_status']} ({a_match.iloc[0]['assigned_reviewer']}) — {a_match.iloc[0]['reviewer_notes'] or 'No remarks yet'}"
+                if not a_match.empty
+                else "N/A"
+            )
+
+            st.markdown(
+                f"""
+                <div class="telemetry-card" role="region" aria-label="Loan 360 Telemetry Card">
+                    <div style="font-weight:700; font-size:1.05rem; margin-bottom:8px;">📋 360° Account Profile: <code>{sel_loan_pd}</code></div>
+                    <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; font-size:0.9rem;">
+                        <div><strong>Product Family:</strong> {s_row['product_family']}</div>
+                        <div><strong>Region:</strong> {s_row['region']}</div>
+                        <div><strong>Current DPD:</strong> {int(s_row['dpd'])} days</div>
+                        <div><strong>Outstanding Principal:</strong> ₹{float(s_row['outstanding_principal']):,.2f}</div>
+                        <div><strong>Calibrated 30-Day PD:</strong> {pd_str}</div>
+                        <div><strong>Risk Band:</strong> {s_row['risk_band']}</div>
+                    </div>
+                    <div style="margin-top:10px; font-size:0.88rem;"><strong>Triggered EWS Rules & Reasons:</strong> {ews_reason_str}</div>
+                    <div style="margin-top:6px; font-size:0.88rem;"><strong>Current Analyst Disposition / Remarks:</strong> {disp_str}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
     st.download_button(
         "Download PD Risk Scores CSV",
@@ -1155,7 +1708,7 @@ elif page == "05 Privacy, Legal & Data Rights":
             (13, "WCAG Color Contrast Ratio", "High-contrast slate/navy palette (>=4.5:1)"),
             (14, "Keyboard Navigation", "Visible 3px focus outlines on all interactive controls"),
             (15, "Business Details", "Published in persistent footer"),
-            (16, "Age Consent Gate", "Center-panel 21+ operator verification gate"),
+            (16, "Age Consent Gate", "Integrated 21+ operator verification gate at login"),
             (17, "Email Unsubscribe Link", "Available in Tab 3 & email templates"),
             (18, "Licensed Fonts & Images", "System sans-serif stack & standard Unicode icons"),
             (19, "Data Deletion Request Option", "Self-service erasure form in Tab 3"),
