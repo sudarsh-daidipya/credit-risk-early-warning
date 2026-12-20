@@ -1,9 +1,9 @@
 ﻿"""
 File: app/streamlit_app.py
 Project: CR-EWIS (Credit Risk, Loan Portfolio & Early Warning Intelligence System)
-Purpose: Unified Cloud-Ready Dark/Light Glassmorphism Operational Risk & EWS Workbench with Role-Based Auth,
-         Programmatic Tab Navigation, RBI SMA-Aligned EWS Rules, Macro Stress-Testing Simulator,
-         360° Loan Telemetry Inspector, and PDF/HTML Risk Memo Export.
+Purpose: Cloud-Ready Dark/Light Glassmorphism Operational Risk & EWS Workbench with Role-Based Auth,
+         RBI SMA-Aligned EWS Rules, Macro Stress-Testing Simulator, 360° Loan Telemetry Inspector,
+         and One-Click PDF/HTML Executive Risk Memo.
 Compliance: Implements all 19 mandatory governance, privacy, accessibility, and safety controls.
 """
 
@@ -63,14 +63,14 @@ WORKSPACE_TABS = [
 PD_BAND_ORDER = ["Low Risk", "Moderate Risk", "High Risk", "Critical Risk", "Not Scored"]
 
 EWS_RULE_CATALOG = {
-    "EWS-001": ("Pre-Delinquency / Repeated EMI Bounce", "High"),
-    "EWS-002": ("SMA-0 Early Overdue Watch", "Medium"),
-    "EWS-003": ("SMA-1 Roll-Forward Stress", "Medium"),
-    "EWS-004": ("SMA-2 Critical Pre-NPA Stress", "High"),
-    "EWS-005": ("NPA 90+ Breach", "High"),
-    "EWS-006": ("High Exposure Concentration", "Medium"),
-    "EWS-007": ("Bureau / Payment Velocity Stress", "Medium"),
-    "EWS-008": ("Restructured / DQ Anomaly Watch", "Data-Quality-Hold"),
+    "EWS-001": ("Pre-Delinquency / Repeated EMI Bounce", "HIGH"),
+    "EWS-002": ("SMA-0 Early Overdue Watch", "MEDIUM"),
+    "EWS-003": ("SMA-1 Roll-Forward Stress", "MEDIUM"),
+    "EWS-004": ("SMA-2 Critical Pre-NPA Stress", "HIGH"),
+    "EWS-005": ("NPA 90+ Breach", "HIGH"),
+    "EWS-006": ("High Exposure Concentration", "MEDIUM"),
+    "EWS-007": ("Bureau / Payment Velocity Stress", "MEDIUM"),
+    "EWS-008": ("Restructured / DQ Anomaly Watch", "DATA-QUALITY-HOLD"),
 }
 
 DEMO_USERS = {
@@ -102,15 +102,24 @@ DEMO_USERS = {
 
 
 def navigate_to_tab(tab_name: str) -> None:
-    """Programmatically switches active workspace tab and flags smooth scroll-to-top."""
+    """Programmatically switches active workspace tab in sidebar state and flags scroll-to-top."""
     st.session_state["active_tab"] = tab_name
-    st.session_state["nav_pill_radio"] = tab_name
     st.session_state["sidebar_nav_radio"] = tab_name
     st.session_state["scroll_to_top"] = True
 
 
+def _clean_str(val: object, fallback: str = "") -> str:
+    """Safely converts None, NaN, or 'nan' strings into clean fallback text."""
+    if val is None or pd.isna(val):
+        return fallback
+    txt = str(val).strip()
+    if txt.lower() in ("", "none", "nan", "nat", "null"):
+        return fallback
+    return txt
+
+
 def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
-    """Applies top-padded layout, responsive 3+2 KPI grid CSS, horizontal pill tabs, and WCAG >= 4.5:1 contrast."""
+    """Applies top-padded layout, responsive 3+2 KPI grid CSS, and WCAG >= 4.5:1 contrast."""
     pad_card = "14px 16px" if compact_mode else "18px 20px"
     card_h = "112px" if compact_mode else "130px"
 
@@ -129,9 +138,8 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
                 background: radial-gradient(circle at 12% 18%, #1E293B 0%, #0F172A 52%, #020617 100%);
                 background-attachment: fixed;
             }}
-            /* Ensure top header and banners are never clipped at top edge */
             .block-container {{
-                padding-top: 1.5rem !important;
+                padding-top: 1.75rem !important;
                 padding-bottom: 2rem !important;
             }}
             .stApp h1, .stApp h2, .stApp h3, .stApp h4,
@@ -165,24 +173,19 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
                 outline: 3px solid #60A5FA !important;
                 outline-offset: 2px !important;
             }}
-            /* Horizontal Workspace Pill Bar */
-            div[data-testid="stRadio"] > div[role="radiogroup"] {{
-                gap: 8px;
-                flex-wrap: wrap;
-            }}
             .glass-hero {{
                 animation: fadeSlideUp 0.35s ease-out;
                 background: linear-gradient(135deg, rgba(30, 41, 59, 0.88), rgba(15, 23, 42, 0.94));
                 backdrop-filter: blur(16px);
                 border: 1px solid rgba(96, 165, 250, 0.28);
                 border-radius: 14px;
-                padding: 16px 22px;
-                margin-top: 6px;
+                padding: 18px 22px;
+                margin-top: 4px;
                 margin-bottom: 14px;
                 box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
             }}
             .glass-hero-title {{ font-size: 1.42rem; font-weight: 700; color: #FFFFFF !important; }}
-            .glass-hero-sub {{ font-size: 0.88rem; color: #CBD5E1 !important; margin-top: 4px; }}
+            .glass-hero-sub {{ font-size: 0.88rem; color: #CBD5E1 !important; margin-top: 4px; line-height: 1.4; }}
             .login-card {{
                 animation: fadeSlideUp 0.4s ease-out;
                 background: rgba(30, 41, 59, 0.84);
@@ -376,7 +379,7 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
                 background-attachment: fixed;
             }}
             .block-container {{
-                padding-top: 1.5rem !important;
+                padding-top: 1.75rem !important;
                 padding-bottom: 2rem !important;
             }}
             .stApp h1, .stApp h2, .stApp h3, .stApp h4,
@@ -408,13 +411,13 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool) -> None:
                 backdrop-filter: blur(14px);
                 border: 1px solid rgba(255, 255, 255, 0.22);
                 border-radius: 14px;
-                padding: 16px 22px;
+                padding: 18px 22px;
                 color: #F8FAFC !important;
-                margin-top: 6px;
+                margin-top: 4px;
                 margin-bottom: 14px;
             }}
             .glass-hero-title {{ font-size: 1.42rem; font-weight: 700; color: #FFFFFF !important; }}
-            .glass-hero-sub {{ font-size: 0.88rem; color: #E2E8F0 !important; margin-top: 4px; }}
+            .glass-hero-sub {{ font-size: 0.88rem; color: #E2E8F0 !important; margin-top: 4px; line-height: 1.4; }}
             .login-card {{
                 animation: fadeSlideUp 0.4s ease-out;
                 background: rgba(255, 255, 255, 0.94);
@@ -601,17 +604,17 @@ def render_global_footer(is_authenticated: bool) -> None:
                 st.rerun()
 
 
-def format_inr(amount: float, unit_pref: str) -> str:
+def format_inr(amount: float, unit_pref: str, decimals: int = 2) -> str:
     val = float(amount)
     if unit_pref == "Crores (₹ Cr)":
-        return f"₹{val / 1e7:.2f} Cr"
+        return f"₹{val / 1e7:.{decimals}f} Cr"
     if unit_pref == "Lakhs (₹ L)":
-        return f"₹{val / 1e5:.2f} L"
+        return f"₹{val / 1e5:.{decimals}f} L"
     return f"₹{val:,.0f}"
 
 
 def normalize_ews_domain_alignment(df: pd.DataFrame) -> pd.DataFrame:
-    """Enforces strict RBI SMA rule alignment so rule IDs, rule titles, severities, and DPD never contradict."""
+    """Enforces strict RBI SMA alignment, uppercase severity/status normalization, and clean remarks."""
     out = df.copy()
     if out.empty:
         out["rule_title"] = pd.Series(dtype="str")
@@ -622,14 +625,19 @@ def normalize_ews_domain_alignment(df: pd.DataFrame) -> pd.DataFrame:
     if "reviewer_notes" not in out.columns:
         out["reviewer_notes"] = ""
 
+    # Normalize status & reviewer fields before applying session overrides
+    out["disposition_status"] = out["disposition_status"].apply(lambda v: _clean_str(v, "OPEN").upper())
+    out["assigned_reviewer"] = out["assigned_reviewer"].apply(lambda v: _clean_str(v, "Unassigned"))
+    out["reviewer_notes"] = out["reviewer_notes"].apply(lambda v: _clean_str(v, ""))
+
     overrides = st.session_state.get("session_alert_overrides", {})
     if overrides:
         for aid, info in overrides.items():
             mask = out["alert_id"] == aid
             if mask.any():
-                out.loc[mask, "disposition_status"] = info["disposition_status"]
-                out.loc[mask, "assigned_reviewer"] = info["assigned_reviewer"]
-                out.loc[mask, "reviewer_notes"] = info["reviewer_notes"]
+                out.loc[mask, "disposition_status"] = _clean_str(info["disposition_status"], "OPEN").upper()
+                out.loc[mask, "assigned_reviewer"] = _clean_str(info["assigned_reviewer"], "Unassigned")
+                out.loc[mask, "reviewer_notes"] = _clean_str(info["reviewer_notes"], "")
 
     aligned_rules = []
     aligned_titles = []
@@ -640,9 +648,9 @@ def normalize_ews_domain_alignment(df: pd.DataFrame) -> pd.DataFrame:
         dpd_val = int(float(row.get("dpd", 0) or 0))
         ovd_val = float(row.get("overdue_amount", 0) or 0.0)
         pos_val = float(row.get("outstanding_principal", 0) or 0.0)
-        orig_rule = str(row.get("rule_id", "")).strip()
-        raw_reason = str(row.get("reason_summary", "")).strip()
-        risk_band = str(row.get("risk_band", "N/A")).strip()
+        orig_rule = _clean_str(row.get("rule_id"), "")
+        raw_reason = _clean_str(row.get("reason_summary"), "Behavioral trigger")
+        risk_band = _clean_str(row.get("risk_band"), "Not Scored")
 
         if ovd_val > pos_val and pos_val > 0:
             rule_code = "EWS-008"
@@ -660,7 +668,6 @@ def normalize_ews_domain_alignment(df: pd.DataFrame) -> pd.DataFrame:
             rule_code = "EWS-002"
             sma_detail = f"DPD = {dpd_val} days (1-30 RBI SMA-0 window)"
         else:
-            # dpd_val == 0: pre-delinquency behavioral rules
             if orig_rule in ("EWS-006", "EWS-007", "EWS-008"):
                 rule_code = orig_rule
             else:
@@ -670,7 +677,7 @@ def normalize_ews_domain_alignment(df: pd.DataFrame) -> pd.DataFrame:
         title, sev = EWS_RULE_CATALOG[rule_code]
         aligned_rules.append(rule_code)
         aligned_titles.append(title)
-        aligned_severities.append(sev)
+        aligned_severities.append(sev.upper())
 
         clean_note = raw_reason.split(":", 1)[1].strip() if ":" in raw_reason else raw_reason
         explainability_list.append(
@@ -682,6 +689,50 @@ def normalize_ews_domain_alignment(df: pd.DataFrame) -> pd.DataFrame:
     out["severity"] = aligned_severities
     out["Trigger Reason / Explainability"] = explainability_list
     return out
+
+
+def build_loan_360_card_html(loan_id: str, s_row: pd.Series, a_match: pd.DataFrame) -> str:
+    """Builds deduplicated 360° telemetry HTML card with clean disposition formatting."""
+    pd_str = (
+        f"{float(s_row['risk_probability']):.2%}"
+        if pd.notna(s_row["risk_probability"])
+        else "Not Scored (30+ DPD)"
+    )
+
+    if not a_match.empty:
+        # Deduplicate triggered rules by (rule_id, reason_summary) so no rule prints twice
+        dedup_alerts = a_match.drop_duplicates(subset=["rule_id", "reason_summary"]).copy()
+        ews_reason_str = " | ".join(dedup_alerts["Trigger Reason / Explainability"].tolist())
+
+        first_alert = dedup_alerts.iloc[0]
+        disp_status = _clean_str(first_alert.get("disposition_status"), "OPEN").upper()
+        reviewer = _clean_str(first_alert.get("assigned_reviewer"), "")
+        remarks = _clean_str(first_alert.get("reviewer_notes"), "")
+
+        if remarks:
+            rev_tag = f" ({reviewer})" if reviewer and reviewer.lower() != "unassigned" else ""
+            disp_str = f"{disp_status}{rev_tag} — {remarks}"
+        else:
+            disp_str = f"{disp_status} — No analyst remarks recorded"
+    else:
+        ews_reason_str = "No Active EWS Alert Triggered"
+        disp_str = "OPEN — No analyst remarks recorded"
+
+    return f"""
+    <div class="telemetry-card" role="region" aria-label="Loan 360 Telemetry Card">
+        <div style="font-weight:700; font-size:1.05rem; margin-bottom:8px;">📋 360° Account Profile: <code>{html.escape(str(loan_id))}</code></div>
+        <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; font-size:0.9rem;">
+            <div><strong>Product Family:</strong> {html.escape(str(s_row['product_family']))}</div>
+            <div><strong>Region:</strong> {html.escape(str(s_row['region']))}</div>
+            <div><strong>Current DPD:</strong> {int(s_row['dpd'])} days</div>
+            <div><strong>Outstanding Principal:</strong> ₹{float(s_row['outstanding_principal']):,.2f}</div>
+            <div><strong>Calibrated 30-Day PD:</strong> {pd_str}</div>
+            <div><strong>Risk Band:</strong> {html.escape(str(s_row['risk_band']))}</div>
+        </div>
+        <div style="margin-top:10px; font-size:0.88rem;"><strong>Triggered EWS Rules & Reasons:</strong> {html.escape(ews_reason_str)}</div>
+        <div style="margin-top:6px; font-size:0.88rem;"><strong>Current Analyst Disposition / Remarks:</strong> {html.escape(disp_str)}</div>
+    </div>
+    """
 
 
 @st.cache_data(ttl=300)
@@ -779,7 +830,7 @@ def build_dataframes_from_csv(up_df: pd.DataFrame):
             "branch_name": triggered["region"].values + "_Branch",
             "region": triggered["region"].values,
             "rule_id": triggered["triggered_ews"].str.split(":").str[0].values,
-            "severity": "Medium",
+            "severity": "MEDIUM",
             "trigger_date": today_str,
             "reason_summary": triggered["triggered_ews"].values,
             "disposition_status": "OPEN",
@@ -831,6 +882,7 @@ def load_sql_dashboard_data(active_dsn: str):
             a.alert_id, a.loan_id, c.customer_token, p.product_family,
             b.branch_name, b.region, a.rule_id, a.severity, a.trigger_date,
             a.reason_summary, a.disposition_status, a.assigned_reviewer,
+            a.reviewer_notes,
             s.dpd, s.outstanding_principal, s.overdue_amount,
             r.risk_probability, r.risk_band
         FROM mart.fact_ews_alert a
@@ -841,7 +893,7 @@ def load_sql_dashboard_data(active_dsn: str):
         LEFT JOIN mart.fact_risk_score r
             ON a.loan_id = r.loan_id AND r.score_date = s.snapshot_date
         ORDER BY
-            CASE a.severity WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 WHEN 'Low' THEN 3 ELSE 4 END,
+            CASE UPPER(a.severity) WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 WHEN 'LOW' THEN 3 ELSE 4 END,
             s.outstanding_principal DESC;
         """
     )
@@ -979,8 +1031,8 @@ def generate_executive_pdf_memo(
     pdf.set_fill_color(241, 245, 249)
     metrics_rows = [
         ("Total Active Loans", f"{tot_loans:,}", "Principal Exposure (POS)", f"INR {tot_pos / 1e7:.2f} Cr"),
-        ("Total Expected Loss (EL)", f"INR {total_el / 1e5:.2f} L", "PAR 30+ / PAR 90+ NPA", f"{par30_pct:.2f}% / {par90_pct:.2f}%"),
-        ("High-Severity EWS Alerts", f"{high_ews_cnt:,} Accounts", "High-Severity EWS Exposure", f"INR {high_ews_exp / 1e5:.2f} L"),
+        ("Total Expected Loss (EL)", f"INR {total_el / 1e5:.3f} L", "PAR 30+ / PAR 90+ NPA", f"{par30_pct:.2f}% / {par90_pct:.2f}%"),
+        ("High-Severity EWS Loans", f"{high_ews_cnt:,} Accounts", "High-Severity EWS Exposure", f"INR {high_ews_exp / 1e5:.2f} L"),
     ]
     y_curr = 45
     for k1, v1, k2, v2 in metrics_rows:
@@ -1108,8 +1160,8 @@ def generate_executive_html_memo(
 <p><strong>Snapshot Date:</strong> {html.escape(as_of_date)} | <strong>Generated:</strong> {gen_ts} | <strong>Operator:</strong> {html.escape(user_info['name'])} ({html.escape(user_info['role'])})</p>
 <table>
 <tr><th>Total Loans</th><td>{tot_loans:,}</td><th>Principal Exposure</th><td>INR {tot_pos/1e7:.2f} Cr</td></tr>
-<tr><th>Total Expected Loss</th><td>INR {total_el/1e5:.2f} L</td><th>PAR 30+ / PAR 90+ NPA</th><td>{par30_pct:.2f}% / {par90_pct:.2f}%</td></tr>
-<tr><th>High-Severity EWS Alerts</th><td>{high_ews_cnt:,} Accounts</td><th>High-Severity EWS Exposure</th><td>INR {high_ews_exp/1e5:.2f} L</td></tr>
+<tr><th>Total Expected Loss</th><td>INR {total_el/1e5:.3f} L</td><th>PAR 30+ / PAR 90+ NPA</th><td>{par30_pct:.2f}% / {par90_pct:.2f}%</td></tr>
+<tr><th>High-Severity EWS Loans</th><td>{high_ews_cnt:,} Accounts</td><th>High-Severity EWS Exposure</th><td>INR {high_ews_exp/1e5:.2f} L</td></tr>
 </table>
 <p><strong>Decision-Support Notice:</strong> CR-EWIS is an analytical decision-support platform. All Early Warning Signals (EWS-001 to EWS-008) and 30-Day Forward PD scores require mandatory human analyst review before initiating customer outreach or collections action.</p>
 <div class="footer">© 2026 CR-EWIS Analytics Platform. All Rights Reserved.<br>Maintained by Sudarsh Daidipya (Data & Business Analyst, Navi Mumbai, India) | Governance & Privacy Desk: governance@crewis-demo.local | Release: v1.1</div>
@@ -1246,7 +1298,7 @@ if st.session_state.auth_user is None or not st.session_state.adult_21_verified:
     st.stop()
 
 # ---------------------------------------------------------------------------
-# Authenticated Sidebar (User Badge, Logout, Data Source, Synced Navigation & Prefs)
+# Authenticated Sidebar (Single Clean Navigation)
 # ---------------------------------------------------------------------------
 current_user = st.session_state.auth_user
 can_edit_alerts = bool(current_user.get("can_edit", False))
@@ -1259,9 +1311,9 @@ with st.sidebar:
     st.markdown(
         f"""
         <div class="user-badge-box">
-            <div style="font-weight:700; font-size:0.95rem;">👤 {current_user['name']}</div>
-            <div style="font-size:0.78rem; opacity:0.85;">{current_user['email']}</div>
-            <span class="role-pill" style="background-color:{current_user['badge_color']};">{current_user['role']}</span>
+            <div style="font-weight:700; font-size:0.95rem;">👤 {html.escape(current_user['name'])}</div>
+            <div style="font-size:0.78rem; opacity:0.85;">{html.escape(current_user['email'])}</div>
+            <span class="role-pill" style="background-color:{current_user['badge_color']};">{html.escape(current_user['role'])}</span>
         </div>
         """,
         unsafe_allow_html=True,
@@ -1277,7 +1329,6 @@ with st.sidebar:
 
     def _on_sidebar_nav():
         st.session_state["active_tab"] = st.session_state["sidebar_nav_radio"]
-        st.session_state["nav_pill_radio"] = st.session_state["sidebar_nav_radio"]
 
     st.radio(
         "Navigate Workspace",
@@ -1304,23 +1355,6 @@ with st.sidebar:
 
     st.caption("✅ Age Gate: Verified (21+ Authorised Operator)")
 
-# ---------------------------------------------------------------------------
-# Horizontal Programmatic Pill Navigation Bar (Synced with Footer & Sidebar)
-# ---------------------------------------------------------------------------
-def _on_pill_nav():
-    st.session_state["active_tab"] = st.session_state["nav_pill_radio"]
-    st.session_state["sidebar_nav_radio"] = st.session_state["nav_pill_radio"]
-
-
-st.radio(
-    "Workspace Section",
-    WORKSPACE_TABS,
-    index=WORKSPACE_TABS.index(st.session_state["active_tab"]),
-    horizontal=True,
-    label_visibility="collapsed",
-    key="nav_pill_radio",
-    on_change=_on_pill_nav,
-)
 page = st.session_state["active_tab"]
 
 # ---------------------------------------------------------------------------
@@ -1337,7 +1371,7 @@ if active_source == "CSV_UPLOAD" and "uploaded_portfolio_df" in st.session_state
         f"""
         <div class="client-banner" role="note" aria-label="Uploaded Portfolio Notice">
             <strong>Active Uploaded Portfolio (Volatile Session RAM):</strong>
-            <code>{st.session_state.get('uploaded_file_name', 'Uploaded File')}</code> |
+            <code>{html.escape(str(st.session_state.get('uploaded_file_name', 'Uploaded File')))}</code> |
             Processed strictly in browser session RAM; zero client records persisted to server disk.
         </div>
         """,
@@ -1351,7 +1385,7 @@ elif active_source == "CLIENT_DB":
             f"""
             <div class="client-banner" role="note" aria-label="Client Database Connection Notice">
                 <strong>Connected to Client PostgreSQL (Read-Only Session):</strong>
-                <code>{st.session_state.get('custom_db_label', 'Client DB')}</code> |
+                <code>{html.escape(str(st.session_state.get('custom_db_label', 'Client DB')))}</code> |
                 Credentials reside in ephemeral browser RAM only. Advisory decision-support outputs require human credit sign-off.
             </div>
             """,
@@ -1434,24 +1468,37 @@ if page == "01 Executive Portfolio":
     par30_pct = (par30_exp / tot_principal * 100) if tot_principal > 0 else 0.0
     par90_pct = (par90_exp / tot_principal * 100) if tot_principal > 0 else 0.0
 
+    # Accurate NPA 90+ loan count (matches both bucket label '90+' and direct dpd >= 90)
+    npa_bucket_cnt = (
+        int(b_filt[b_filt["dpd_bucket"].astype(str).str.contains("90", na=False)]["account_count"].sum())
+        if not b_filt.empty
+        else 0
+    )
+    npa_score_cnt = int((s_filt["dpd"].astype(int) >= 90).sum()) if not s_filt.empty else 0
+    npa_accounts = npa_bucket_cnt if npa_bucket_cnt > 0 else npa_score_cnt
+
+    # Accurate High-Severity EWS unique loan count & principal exposure (case-insensitive HIGH / CRITICAL)
+    if not a_filt.empty:
+        high_mask = a_filt["severity"].astype(str).str.strip().str.upper().isin({"HIGH", "CRITICAL"})
+        high_unique_loans = a_filt[high_mask].drop_duplicates(subset=["loan_id"]).copy()
+        high_ews_exp = float(high_unique_loans["outstanding_principal"].astype(float).sum())
+        high_ews_cnt = int(len(high_unique_loans))
+    else:
+        high_ews_exp = 0.0
+        high_ews_cnt = 0
+
     # Expected Loss (EL = PD * 45% LGD * EAD for <30 DPD + 65% LGD * 90+ NPA exposure)
     elig_s = s_filt[s_filt["risk_probability"].notna()] if not s_filt.empty else pd.DataFrame()
     performing_el = float((elig_s["risk_probability"].astype(float) * 0.45 * elig_s["outstanding_principal"].astype(float)).sum()) if not elig_s.empty else 0.0
     npa_el = par90_exp * 0.65
     total_expected_loss = performing_el + npa_el
 
-    high_sev_df = a_filt[a_filt["severity"] == "High"] if not a_filt.empty else pd.DataFrame()
-    high_ews_exp = float(high_sev_df["outstanding_principal"].astype(float).sum()) if not high_sev_df.empty else 0.0
-    high_ews_cnt = int(len(high_sev_df))
-    npa_accounts = int(b_filt[b_filt["dpd_bucket"] == "90+ DPD (NPA)"]["account_count"].sum()) if not b_filt.empty else 0
-
     pos_disp = format_inr(tot_principal, "Crores (₹ Cr)" if currency_unit == "Auto (Cr / Lakhs)" else currency_unit)
-    el_disp = format_inr(total_expected_loss, "Lakhs (₹ L)" if currency_unit == "Auto (Cr / Lakhs)" else currency_unit)
+    el_disp = format_inr(total_expected_loss, "Lakhs (₹ L)" if currency_unit == "Auto (Cr / Lakhs)" else currency_unit, decimals=3)
     ovd_disp = format_inr(tot_overdue, "Lakhs (₹ L)" if currency_unit == "Auto (Cr / Lakhs)" else currency_unit)
     high_ews_disp = format_inr(high_ews_exp, "Lakhs (₹ L)" if currency_unit == "Auto (Cr / Lakhs)" else currency_unit)
     npa_exp_disp = format_inr(par90_exp, "Lakhs (₹ L)" if currency_unit == "Auto (Cr / Lakhs)" else currency_unit)
 
-    # Clean 3-Column + 2-Column KPI Grid (Zero Truncation)
     row1_c1, row1_c2, row1_c3 = st.columns(3)
     row1_c1.markdown(
         f'<div class="kpi-card"><div class="kpi-label">Total Loans</div><div class="kpi-value">{tot_accounts:,}</div><div class="kpi-sub">Active portfolio cohort</div></div>',
@@ -1476,7 +1523,6 @@ if page == "01 Executive Portfolio":
         unsafe_allow_html=True,
     )
 
-    # High-Risk Exposure Callout + Executive Risk Memo Download (PDF with automatic HTML fallback)
     c_call, c_pdf = st.columns([3.3, 1.2])
     with c_call:
         st.markdown(
@@ -1600,13 +1646,12 @@ elif page == "02 Early Warning Workbench":
     st.subheader("Early Warning Signal (EWS) Investigation Workbench")
     st.caption("RBI SMA-aligned rules (`EWS-001` to `EWS-008`) — mandatory human analyst review required before any customer outreach or collections action.")
 
+    avail_sevs = sorted(alerts_df["severity"].unique().tolist()) if not alerts_df.empty else ["HIGH", "MEDIUM", "LOW", "DATA-QUALITY-HOLD"]
+    avail_statuses = sorted(alerts_df["disposition_status"].unique().tolist()) if not alerts_df.empty else ["OPEN", "IN_REVIEW", "ESCALATED"]
+
     c1, c2 = st.columns(2)
-    sev_filter = c1.multiselect("Filter Severity", ["High", "Medium", "Low", "Data-Quality-Hold"], default=["High", "Medium"])
-    status_filter = c2.multiselect(
-        "Filter Status",
-        ["OPEN", "IN_REVIEW", "RESOLVED", "ESCALATED", "ACTIONED", "FALSE_POSITIVE", "CLOSED"],
-        default=["OPEN", "IN_REVIEW", "ESCALATED"],
-    )
+    sev_filter = c1.multiselect("Filter Severity", avail_sevs, default=avail_sevs)
+    status_filter = c2.multiselect("Filter Status", avail_statuses, default=avail_statuses)
 
     sub_alerts = alerts_df.copy()
     if sev_filter and not sub_alerts.empty:
@@ -1648,37 +1693,7 @@ elif page == "02 Early Warning Workbench":
             sel_loan_360 = st.selectbox("Select Loan ID for 360° Telemetry", all_loan_ids, key="ews_loan_360_sel")
             s_row = scores_df[scores_df["loan_id"] == sel_loan_360].iloc[0]
             a_match = alerts_df[alerts_df["loan_id"] == sel_loan_360]
-
-            pd_str = f"{float(s_row['risk_probability']):.2%}" if pd.notna(s_row["risk_probability"]) else "Not Scored (30+ DPD)"
-            ews_reason_str = (
-                " | ".join(a_match["Trigger Reason / Explainability"].tolist())
-                if not a_match.empty
-                else "No Active EWS Alert Triggered"
-            )
-            disp_str = (
-                f"{a_match.iloc[0]['disposition_status']} ({a_match.iloc[0]['assigned_reviewer']}) — {a_match.iloc[0]['reviewer_notes'] or 'No remarks yet'}"
-                if not a_match.empty
-                else "N/A"
-            )
-
-            st.markdown(
-                f"""
-                <div class="telemetry-card" role="region" aria-label="Loan 360 Telemetry Card">
-                    <div style="font-weight:700; font-size:1.05rem; margin-bottom:8px;">📋 360° Account Profile: <code>{sel_loan_360}</code></div>
-                    <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; font-size:0.9rem;">
-                        <div><strong>Product Family:</strong> {s_row['product_family']}</div>
-                        <div><strong>Region:</strong> {s_row['region']}</div>
-                        <div><strong>Current DPD:</strong> {int(s_row['dpd'])} days</div>
-                        <div><strong>Outstanding Principal:</strong> ₹{float(s_row['outstanding_principal']):,.2f}</div>
-                        <div><strong>Calibrated 30-Day PD:</strong> {pd_str}</div>
-                        <div><strong>Risk Band:</strong> {s_row['risk_band']}</div>
-                    </div>
-                    <div style="margin-top:10px; font-size:0.88rem;"><strong>Triggered EWS Rules & Reasons:</strong> {ews_reason_str}</div>
-                    <div style="margin-top:6px; font-size:0.88rem;"><strong>Current Analyst Disposition / Remarks:</strong> {disp_str}</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
+            st.markdown(build_loan_360_card_html(sel_loan_360, s_row, a_match), unsafe_allow_html=True)
 
     st.subheader("Log Alert Disposition (Audit Trail)")
     if not can_edit_alerts:
@@ -1739,10 +1754,16 @@ elif page == "03 Predictive PD Scores":
     st.subheader("Predictive Repayment Risk Scores (30-Day Forward 30+ DPD)")
     st.caption("Model Version: `PD_BASELINE_LR_v1.0` | Eligible cohort: Active loans currently `<30 DPD`.")
 
-    # Explicit severity ordering so chart and table never sort alphabetically
+    # Enforce explicit severity ordering via pd.Categorical(ordered=True)
     raw_counts = scores_df["risk_band"].value_counts()
-    ordered_rows = [(b, int(raw_counts.get(b, 0))) for b in PD_BAND_ORDER if int(raw_counts.get(b, 0)) > 0 or b != "Not Scored"]
+    ordered_rows = [
+        (b, int(raw_counts.get(b, 0)))
+        for b in PD_BAND_ORDER
+        if int(raw_counts.get(b, 0)) > 0 or b != "Not Scored"
+    ]
     band_counts = pd.DataFrame(ordered_rows, columns=["Risk Band", "Loan Count"])
+    band_counts["Risk Band"] = pd.Categorical(band_counts["Risk Band"], categories=PD_BAND_ORDER, ordered=True)
+    band_counts = band_counts.sort_values("Risk Band").reset_index(drop=True)
 
     col_a, col_b = st.columns([1.2, 2])
     with col_a:
@@ -1774,6 +1795,7 @@ elif page == "03 Predictive PD Scores":
                 margin=dict(t=24, b=10, l=10, r=10),
                 xaxis_title="",
                 yaxis_title="Loan Count",
+                xaxis=dict(categoryorder="array", categoryarray=PD_BAND_ORDER),
                 yaxis=dict(range=[0, max_cnt * 1.18], rangemode="nonnegative"),
             )
             st.plotly_chart(fig_pd, use_container_width=True)
@@ -1805,11 +1827,11 @@ elif page == "03 Predictive PD Scores":
             migrated_crit = max(0, stressed_crit - base_crit)
 
             m_c1, m_c2, m_c3, m_c4 = st.columns(4)
-            m_c1.metric("Baseline Expected Loss (EL)", format_inr(baseline_el, "Lakhs (₹ L)"))
+            m_c1.metric("Baseline Expected Loss (EL)", format_inr(baseline_el, "Lakhs (₹ L)", decimals=3))
             m_c2.metric(
                 "Stressed Expected Loss (EL)",
-                format_inr(stressed_el, "Lakhs (₹ L)"),
-                delta=f"+{format_inr(el_delta, 'Lakhs (₹ L)')} ({el_delta_pct:+.1f}%)",
+                format_inr(stressed_el, "Lakhs (₹ L)", decimals=3),
+                delta=f"+{format_inr(el_delta, 'Lakhs (₹ L)', decimals=3)} ({el_delta_pct:+.1f}%)",
                 delta_color="inverse",
             )
             m_c3.metric("Baseline Critical Risk Loans", f"{base_crit:,}")
@@ -1828,37 +1850,7 @@ elif page == "03 Predictive PD Scores":
             sel_loan_pd = st.selectbox("Select Loan ID for 360° Telemetry", all_loan_ids_pd, key="pd_loan_360_sel")
             s_row = scores_df[scores_df["loan_id"] == sel_loan_pd].iloc[0]
             a_match = alerts_df[alerts_df["loan_id"] == sel_loan_pd]
-
-            pd_str = f"{float(s_row['risk_probability']):.2%}" if pd.notna(s_row["risk_probability"]) else "Not Scored (30+ DPD)"
-            ews_reason_str = (
-                " | ".join(a_match["Trigger Reason / Explainability"].tolist())
-                if not a_match.empty
-                else "No Active EWS Alert Triggered"
-            )
-            disp_str = (
-                f"{a_match.iloc[0]['disposition_status']} ({a_match.iloc[0]['assigned_reviewer']}) — {a_match.iloc[0]['reviewer_notes'] or 'No remarks yet'}"
-                if not a_match.empty
-                else "N/A"
-            )
-
-            st.markdown(
-                f"""
-                <div class="telemetry-card" role="region" aria-label="Loan 360 Telemetry Card">
-                    <div style="font-weight:700; font-size:1.05rem; margin-bottom:8px;">📋 360° Account Profile: <code>{sel_loan_pd}</code></div>
-                    <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; font-size:0.9rem;">
-                        <div><strong>Product Family:</strong> {s_row['product_family']}</div>
-                        <div><strong>Region:</strong> {s_row['region']}</div>
-                        <div><strong>Current DPD:</strong> {int(s_row['dpd'])} days</div>
-                        <div><strong>Outstanding Principal:</strong> ₹{float(s_row['outstanding_principal']):,.2f}</div>
-                        <div><strong>Calibrated 30-Day PD:</strong> {pd_str}</div>
-                        <div><strong>Risk Band:</strong> {s_row['risk_band']}</div>
-                    </div>
-                    <div style="margin-top:10px; font-size:0.88rem;"><strong>Triggered EWS Rules & Reasons:</strong> {ews_reason_str}</div>
-                    <div style="margin-top:6px; font-size:0.88rem;"><strong>Current Analyst Disposition / Remarks:</strong> {disp_str}</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
+            st.markdown(build_loan_360_card_html(sel_loan_pd, s_row, a_match), unsafe_allow_html=True)
 
     st.download_button(
         "Download PD Risk Scores CSV",
@@ -1869,7 +1861,7 @@ elif page == "03 Predictive PD Scores":
     st.dataframe(scores_df.head(200), use_container_width=True, hide_index=True)
 
 # ===========================================================================
-# PAGE 04: DATA QUALITY & GOVERNANCE (SEPARATED DQ CHECKS vs UAT CONTROLS)
+# PAGE 04: DATA QUALITY & GOVERNANCE (FULL-WIDTH RESPONSIVE TABLES)
 # ===========================================================================
 elif page == "04 Data Quality & Governance":
     st.subheader("Data Quality & Source-to-Mart Reconciliation")
