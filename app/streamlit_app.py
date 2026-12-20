@@ -2012,3 +2012,4 @@ elif page == ADMIN_TAB and is_workspace_admin:
 # ---------------------------------------------------------------------------
 render_global_footer(is_authenticated=True)
 
+
