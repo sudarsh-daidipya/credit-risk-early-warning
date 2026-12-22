@@ -10,12 +10,17 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
+import tempfile
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 CONTROL_STORE_PATH = Path(__file__).resolve().parent.parent / "data" / "saas_control_plane.json"
+_STORE_LOCK = threading.Lock()
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 ADMIN_BASE_FEE_INR = 200
 ADDITIONAL_USER_FEE_INR = 100
@@ -40,22 +45,33 @@ def verify_password(password: str, stored_hash: str) -> bool:
 
 
 def _load_store() -> Dict[str, Any]:
-    if not CONTROL_STORE_PATH.exists():
-        return {"tenants": {}, "payment_requests": []}
-    try:
-        with open(CONTROL_STORE_PATH, "r", encoding="utf-8") as fh:
-            data = json.load(fh)
-            data.setdefault("tenants", {})
-            data.setdefault("payment_requests", [])
-            return data
-    except Exception:
-        return {"tenants": {}, "payment_requests": []}
+    with _STORE_LOCK:
+        if not CONTROL_STORE_PATH.exists():
+            return {"tenants": {}, "payment_requests": []}
+        try:
+            with open(CONTROL_STORE_PATH, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+                data.setdefault("tenants", {})
+                data.setdefault("payment_requests", [])
+                return data
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Tenant control store is corrupted and cannot be read safely: {exc}") from exc
 
 
 def _save_store(data: Dict[str, Any]) -> None:
-    CONTROL_STORE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with open(CONTROL_STORE_PATH, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=2)
+    with _STORE_LOCK:
+        CONTROL_STORE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_path = tempfile.mkstemp(dir=str(CONTROL_STORE_PATH.parent), suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(data, fh, indent=2)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp_path, CONTROL_STORE_PATH)
+        except Exception:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+            raise
 
 
 def calculate_workspace_total_inr(additional_seats: int) -> int:
@@ -81,6 +97,8 @@ def create_tenant_workspace(
 
     if not org_clean or not admin_clean or not email_clean or not admin_password:
         raise ValueError("Organization Name, Admin Name, Email, and Password are required.")
+    if not _EMAIL_RE.match(email_clean):
+        raise ValueError("Enter a valid Admin email address (e.g., admin@yourcompany.com).")
     if len(admin_password) < 8:
         raise ValueError("Admin password must be at least 8 characters long.")
     if not ref_clean:
@@ -90,6 +108,9 @@ def create_tenant_workspace(
     for t in store["tenants"].values():
         if t.get("admin_email") == email_clean:
             raise ValueError("An organization workspace is already registered under this Admin email.")
+        for u in t.get("users", []):
+            if u.get("email") == email_clean:
+                raise ValueError("This email is already registered in an existing workspace.")
 
     org_id = f"ORG_{secrets.token_hex(4).upper()}"
     total_fee = calculate_workspace_total_inr(add_seats)
@@ -241,6 +262,8 @@ def invite_tenant_user(
     email_clean = email.strip().lower()
     if not name_clean or not email_clean or not temp_password:
         raise ValueError("Name, Email, and Temporary Password are required.")
+    if not _EMAIL_RE.match(email_clean):
+        raise ValueError("Enter a valid team member email address (e.g., user@yourcompany.com).")
     if len(temp_password) < 8:
         raise ValueError("Temporary password must be at least 8 characters.")
 
@@ -280,16 +303,22 @@ def invite_tenant_user(
 
 
 def toggle_tenant_user_status(org_id: str, user_id: str, new_status: str) -> Dict[str, Any]:
+    if new_status not in ("Active", "Suspended"):
+        raise ValueError("Status must be Active or Suspended.")
     store = _load_store()
     tenant = store["tenants"].get(org_id)
     if not tenant:
         raise ValueError("Workspace not found.")
+    found = False
     for u in tenant.get("users", []):
         if u["user_id"] == user_id:
             if u["role"] == "Workspace Admin":
                 raise ValueError("The primary Workspace Admin seat cannot be suspended.")
             u["status"] = new_status
+            found = True
             break
+    if not found:
+        raise ValueError(f"User ID '{user_id}' not found in workspace '{org_id}'.")
     _save_store(store)
     return tenant
 
@@ -304,6 +333,8 @@ def request_additional_seats(org_id: str, extra_seats: int, payment_ref: str, au
     tenant = store["tenants"].get(org_id)
     if not tenant:
         raise ValueError("Workspace not found.")
+    if auto_approve and tenant.get("status") != "ACTIVE":
+        raise ValueError("Workspace must be ACTIVE before crediting additional seats automatically.")
 
     fee = seats_add * ADDITIONAL_USER_FEE_INR
     if auto_approve:

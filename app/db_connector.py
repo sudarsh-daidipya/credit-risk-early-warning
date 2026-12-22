@@ -30,6 +30,11 @@ DEFAULT_PORTS = {
 }
 
 _IDENTIFIER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.$]*$")
+_FORBIDDEN_SQL_RE = re.compile(
+    r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|EXEC|EXECUTE|MERGE|GRANT|REVOKE|CREATE|COPY|CALL|INTO)\b",
+    re.IGNORECASE,
+)
+_SQL_COMMENT_OR_STR_RE = re.compile(r"(--[^\n]*|/\*[\s\S]*?\*/|'([^']|'')*')")
 
 
 def get_active_source() -> str:
@@ -43,18 +48,18 @@ def _validate_readonly_query(query_mode: str, table_name: str, custom_sql: str) 
         tbl = table_name.strip()
         if not tbl or not _IDENTIFIER_RE.match(tbl):
             raise ValueError("Enter a valid schema.table or view name (letters, numbers, underscores, and dots only).")
-        return f"SELECT * FROM {tbl} FETCH FIRST 10000 ROWS ONLY" if False else f"SELECT * FROM {tbl}"
+        return f"SELECT * FROM {tbl}"
 
-    sql = custom_sql.strip().rstrip(";")
+    sql = custom_sql.strip().rstrip(";").strip()
     if not sql:
         raise ValueError("Enter a read-only SELECT query.")
-    upper_sql = sql.upper()
-    if not (upper_sql.startswith("SELECT ") or upper_sql.startswith("WITH ")):
+    # Strip SQL comments and single-quoted string literals before keyword checks
+    sanitized = _SQL_COMMENT_OR_STR_RE.sub(" ", sql).strip()
+    if not re.match(r"^(SELECT|WITH)\b", sanitized, flags=re.IGNORECASE):
         raise ValueError("Security Policy: Only read-only SELECT queries are permitted in BYODB mode.")
-    forbidden = ("INSERT ", "UPDATE ", "DELETE ", "DROP ", "ALTER ", "TRUNCATE ", "EXEC ", "MERGE ", "GRANT ", "REVOKE ")
-    if any(tok in upper_sql for tok in forbidden):
+    if _FORBIDDEN_SQL_RE.search(sanitized):
         raise ValueError("Security Policy: Write or DDL statements are blocked in BYODB mode.")
-    if ";" in sql:
+    if ";" in sanitized:
         raise ValueError("Security Policy: Multiple SQL statements are not permitted.")
     return sql
 
@@ -79,19 +84,32 @@ def test_and_fetch_byodb(
     if not h or not db or not user or not password:
         raise ValueError("Host, Database/Service Name, Username, and Password are all required.")
 
-    port_int = int(p_str)
+    try:
+        port_int = int(p_str)
+    except ValueError as exc:
+        raise ValueError(f"Invalid port '{p_str}'. Enter a numeric port between 1 and 65535.") from exc
+    if not (1 <= port_int <= 65535):
+        raise ValueError(f"Invalid port '{port_int}'. Enter a port between 1 and 65535.")
     sql = _validate_readonly_query(query_mode, table_name, custom_sql)
 
     if engine == "PostgreSQL (psycopg)":
         import psycopg
 
-        conn_str = f"host={h} port={port_int} dbname={db} user={user} password={password} connect_timeout=8"
-        with psycopg.connect(conn_str, autocommit=True) as conn:
+        with psycopg.connect(
+            host=h,
+            port=port_int,
+            dbname=db,
+            user=user,
+            password=password,
+            connect_timeout=8,
+            autocommit=False,
+        ) as conn:
+            conn.read_only = True
             with conn.cursor() as cur:
-                cur.execute("SET TRANSACTION READ ONLY;")
                 cur.execute(sql)
                 cols = [desc[0] for desc in cur.description] if cur.description else []
                 rows = cur.fetchall()
+            conn.rollback()
         raw_df = pd.DataFrame(rows, columns=cols)
         label = f"PostgreSQL @ {h}:{port_int}/{db}"
         return raw_df, label
@@ -147,7 +165,7 @@ def render_data_source_sidebar(is_paid_tenant: bool, on_upgrade_click) -> None:
             if st.button(
                 "⚡ Upgrade to Dedicated Workspace (₹200 + ₹100/User)",
                 key="sidebar_upgrade_btn",
-                use_container_width=True,
+                width="stretch",
             ):
                 on_upgrade_click()
             return
@@ -190,7 +208,7 @@ def render_data_source_sidebar(is_paid_tenant: bool, on_upgrade_click) -> None:
                     st.error(f"File validation failed: {exc}")
 
             if st.session_state.get("tenant_data_mode") == "CSV_UPLOAD":
-                if st.button("Clear Uploaded File from RAM", key="clear_ram_csv_btn", use_container_width=True):
+                if st.button("Clear Uploaded File from RAM", key="clear_ram_csv_btn", width="stretch"):
                     st.session_state.pop("tenant_uploaded_df", None)
                     st.session_state.pop("tenant_uploaded_name", None)
                     st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"
@@ -231,7 +249,7 @@ def render_data_source_sidebar(is_paid_tenant: bool, on_upgrade_click) -> None:
                     key="byodb_sql",
                 )
 
-            if st.button("🔌 Test & Connect", type="primary", key="byodb_connect_btn", use_container_width=True):
+            if st.button("🔌 Test & Connect", type="primary", key="byodb_connect_btn", width="stretch"):
                 try:
                     raw_sql_df, conn_label = test_and_fetch_byodb(
                         engine=db_engine,
@@ -255,7 +273,7 @@ def render_data_source_sidebar(is_paid_tenant: bool, on_upgrade_click) -> None:
 
             if st.session_state.get("tenant_data_mode") == "BYODB_SQL":
                 st.caption(f"Connected: `{st.session_state.get('tenant_byodb_label', 'Client DB')}`")
-                if st.button("Disconnect & Purge RAM Session", key="byodb_disconnect_btn", use_container_width=True):
+                if st.button("Disconnect & Purge RAM Session", key="byodb_disconnect_btn", width="stretch"):
                     st.session_state.pop("tenant_byodb_df", None)
                     st.session_state.pop("tenant_byodb_label", None)
                     st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"

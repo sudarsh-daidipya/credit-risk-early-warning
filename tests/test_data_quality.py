@@ -1,4 +1,4 @@
-﻿"""
+"""
 File: tests/test_data_quality.py
 Project: CR-EWIS (Credit Risk, Loan Portfolio & Early Warning Intelligence System)
 Purpose: Automated Pytest UAT & Data Quality checks against PostgreSQL 19 (`crewis_db`).

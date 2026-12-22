@@ -48,15 +48,31 @@ def prepare_uploaded_portfolio(raw_df: pd.DataFrame) -> pd.DataFrame:
     if missing:
         raise ValueError(f"Missing required columns: {', '.join(sorted(missing))}")
 
+    df["loan_id"] = df["loan_id"].replace(r"^\s*$", np.nan, regex=True)
+    if df["loan_id"].isna().any():
+        raise ValueError("UAT-001 Violation: Blank or missing loan_id detected in uploaded file.")
     df["loan_id"] = df["loan_id"].astype(str).str.strip()
-    df["dpd"] = pd.to_numeric(df["dpd"], errors="raise").astype(int)
-    df["outstanding_principal"] = pd.to_numeric(df["outstanding_principal"], errors="raise").astype(float)
+
+    dpd_num = pd.to_numeric(df["dpd"], errors="coerce")
+    if dpd_num.isna().any() or not np.isfinite(dpd_num).all():
+        raise ValueError("UAT-001 Violation: Non-numeric, blank, or infinite DPD detected in uploaded file.")
+    if (dpd_num % 1 != 0).any():
+        raise ValueError("UAT-001 Violation: DPD must be an integer (fractional DPD detected).")
+    df["dpd"] = dpd_num.astype(int)
+
+    pos_num = pd.to_numeric(df["outstanding_principal"], errors="coerce")
+    if pos_num.isna().any() or not np.isfinite(pos_num).all():
+        raise ValueError("UAT-001 Violation: Non-numeric, blank, or infinite outstanding_principal detected in uploaded file.")
+    df["outstanding_principal"] = pos_num.astype(float)
 
     if (df["dpd"] < 0).any() or (df["outstanding_principal"] < 0).any():
         raise ValueError("UAT-001 Violation: Negative DPD or outstanding_principal detected in uploaded file.")
 
     if "overdue_amount" in df.columns:
-        df["overdue_amount"] = pd.to_numeric(df["overdue_amount"], errors="coerce").fillna(0.0).astype(float)
+        ovd_num = pd.to_numeric(df["overdue_amount"], errors="coerce")
+        if ovd_num.isna().any() or not np.isfinite(ovd_num).all():
+            raise ValueError("UAT-001 Violation: Non-numeric, blank, or infinite overdue_amount detected in uploaded file.")
+        df["overdue_amount"] = ovd_num.astype(float)
     else:
         df["overdue_amount"] = np.where(df["dpd"] > 0, (df["outstanding_principal"] * 0.05).round(2), 0.0)
 
@@ -145,6 +161,7 @@ def prepare_uploaded_portfolio(raw_df: pd.DataFrame) -> pd.DataFrame:
         + 0.022 * bureau_drop
         + 0.015 * (util_pct - 50.0).clip(lower=0.0)
     )
+    logit = np.clip(logit, -50.0, 50.0)
     probs = 1.0 / (1.0 + np.exp(-logit))
     df["risk_probability"] = np.where(df["dpd"] < 30, np.round(probs, 4), np.nan)
     df["risk_band"] = df["risk_probability"].apply(_assign_risk_band)

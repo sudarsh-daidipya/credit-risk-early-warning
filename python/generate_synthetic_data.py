@@ -36,7 +36,7 @@ def get_db_connection():
         port=int(os.getenv("DB_PORT", "5432")),
         dbname=os.getenv("DB_NAME", "crewis_db"),
         user=os.getenv("DB_USER", "postgres"),
-        password=os.getenv("DB_PASSWORD", ""),
+        password=os.getenv("DB_PASSWORD") or os.getenv("POSTGRES_PASSWORD") or os.getenv("PGPASSWORD", ""),
     )
 
 
@@ -165,6 +165,7 @@ def generate_loans_and_history(customers_df: pd.DataFrame, branches_df: pd.DataF
             rem_principal = amount
             unpaid_due_dates = []
             overdue_total = 0.0
+            unpaid_sched_principal = 0.0
             missed_streak = 0
 
             for inst_no in range(1, tenor + 1):
@@ -174,7 +175,6 @@ def generate_loans_and_history(customers_df: pd.DataFrame, branches_df: pd.DataF
                 if inst_no == tenor:
                     principal_comp = round(rem_principal, 2)
                 total_due = round(principal_comp + interest_comp, 2)
-                rem_principal = max(0.0, round(rem_principal - principal_comp, 2))
 
                 if due_date > AS_OF_DATE:
                     schedules.append({
@@ -184,6 +184,8 @@ def generate_loans_and_history(customers_df: pd.DataFrame, branches_df: pd.DataF
                         "schedule_status": "UPCOMING", "data_batch_id": BATCH_ID,
                     })
                     continue
+
+                rem_principal = max(0.0, round(rem_principal - principal_comp, 2))
 
                 # Past due instalment behaviour (roll-forward propensity if already behind)
                 eff_risk = min(0.65, base_risk + (0.28 * missed_streak))
@@ -229,6 +231,7 @@ def generate_loans_and_history(customers_df: pd.DataFrame, branches_df: pd.DataF
                     txn_counter += 1
                     shortfall = round(total_due - part_amt, 2)
                     overdue_total = round(overdue_total + shortfall, 2)
+                    unpaid_sched_principal = round(unpaid_sched_principal + max(0.0, principal_comp - part_amt), 2)
                     unpaid_due_dates.append(due_date)
                     schedules.append({
                         "loan_id": loan_id, "instalment_no": inst_no, "schedule_version": 1,
@@ -248,6 +251,7 @@ def generate_loans_and_history(customers_df: pd.DataFrame, branches_df: pd.DataF
                     })
                     txn_counter += 1
                     overdue_total = round(overdue_total + total_due, 2)
+                    unpaid_sched_principal = round(unpaid_sched_principal + principal_comp, 2)
                     unpaid_due_dates.append(due_date)
                     schedules.append({
                         "loan_id": loan_id, "instalment_no": inst_no, "schedule_version": 1,
@@ -279,11 +283,7 @@ def generate_loans_and_history(customers_df: pd.DataFrame, branches_df: pd.DataF
             dpd_now = max(0, (AS_OF_DATE - min(unpaid_due_dates)).days) if unpaid_due_dates else 0
             mob = max(0, (AS_OF_DATE - orig_date).days // 30)
 
-            # Outstanding principal = remaining future principal + unpaid principal portion
-            unpaid_sched_principal = sum(
-                s["principal_due"] - min(s["principal_due"], s["amount_paid"])
-                for s in schedules if s["loan_id"] == loan_id and s["schedule_status"] in ("OVERDUE", "PARTIAL")
-            )
+            # Outstanding principal = remaining future principal + unpaid past-due principal portion
             outstanding_now = round(rem_principal + unpaid_sched_principal, 2)
 
             if outstanding_now == 0 and overdue_total == 0:

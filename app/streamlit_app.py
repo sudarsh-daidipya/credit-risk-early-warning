@@ -1,4 +1,4 @@
-﻿"""
+"""
 File: app/streamlit_app.py
 Project: CR-EWIS (Credit Risk, Loan Portfolio & Early Warning Intelligence System)
 Purpose: Multi-Tenant SaaS Operational Risk & EWS Workbench with Google Sign-In (OIDC),
@@ -19,7 +19,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import streamlit as st
-import streamlit.components.v1 as components
 from dotenv import load_dotenv
 
 try:
@@ -141,8 +140,35 @@ def _authenticate_super_admin_secret(email: str, password: str) -> dict | None:
 
 def navigate_to_tab(tab_name: str) -> None:
     st.session_state["active_tab"] = tab_name
-    st.session_state["sidebar_nav_radio"] = tab_name
+    st.session_state["_pending_nav_tab"] = tab_name
     st.session_state["scroll_to_top"] = True
+
+
+def _purge_session_tenant_state() -> None:
+    """Clears all tenant data, BYODB credentials, and cached audit entries from volatile session RAM."""
+    keys_to_remove = (
+        "tenant_uploaded_df",
+        "tenant_uploaded_name",
+        "tenant_byodb_df",
+        "tenant_byodb_label",
+        "tenant_alert_overrides",
+        "tenant_audit_logs",
+        "byodb_host",
+        "byodb_port",
+        "byodb_db",
+        "byodb_user",
+        "byodb_pwd",
+        "byodb_tbl",
+        "byodb_sql",
+        "saas_login_email",
+        "saas_login_pwd",
+        "_pending_nav_tab",
+        "sidebar_nav_radio",
+        "ews_loan_360_sel",
+        "pd_loan_360_sel",
+    )
+    for key in keys_to_remove:
+        st.session_state.pop(key, None)
 
 
 def _clean_str(val: object, fallback: str = "") -> str:
@@ -497,7 +523,7 @@ def render_global_footer(is_authenticated: bool) -> None:
         )
     with f_right:
         st.markdown("<div style='height: 34px;'></div>", unsafe_allow_html=True)
-        if st.button("Terms & Conditions", key="footer_terms_btn", use_container_width=True):
+        if st.button("Terms & Conditions", key="footer_terms_btn", width="stretch"):
             if is_authenticated:
                 navigate_to_tab("05 Privacy, Legal & Data Rights")
                 st.rerun()
@@ -568,8 +594,12 @@ def normalize_ews_domain_alignment(df: pd.DataFrame, org_id: str) -> pd.DataFram
             rule_code = "EWS-003"
             sma_detail = f"DPD = {dpd_val} days (31-60 RBI SMA-1 window)"
         elif 1 <= dpd_val <= 30:
-            rule_code = "EWS-002"
-            sma_detail = f"DPD = {dpd_val} days (1-30 RBI SMA-0 window)"
+            if dpd_val < 30 and orig_rule == "EWS-001":
+                rule_code = "EWS-001"
+                sma_detail = f"DPD = {dpd_val} days (<30 Pre-Delinquency behavioral signal)"
+            else:
+                rule_code = "EWS-002"
+                sma_detail = f"DPD = {dpd_val} days (1-30 RBI SMA-0 window)"
         else:
             if orig_rule in ("EWS-006", "EWS-007", "EWS-008"):
                 rule_code = orig_rule
@@ -698,10 +728,24 @@ def build_dashboard_dataframes(up_df: pd.DataFrame, source_table_label: str):
             total_overdue_amount=("overdue_amount", "sum"),
         )
     )
-    par30_map = df[df["dpd"] >= 30].groupby(["product_family", "region"])["outstanding_principal"].sum()
-    par90_map = df[df["dpd"] >= 90].groupby(["product_family", "region"])["outstanding_principal"].sum()
-    kpi_df["par_30_exposure"] = kpi_df.set_index(["product_family", "region"]).index.map(par30_map).fillna(0.0).values
-    kpi_df["par_90_exposure"] = kpi_df.set_index(["product_family", "region"]).index.map(par90_map).fillna(0.0).values
+    par30_df = (
+        df[df["dpd"] >= 30]
+        .groupby(["product_family", "region"], as_index=False)["outstanding_principal"]
+        .sum()
+        .rename(columns={"outstanding_principal": "par_30_exposure"})
+    )
+    par90_df = (
+        df[df["dpd"] >= 90]
+        .groupby(["product_family", "region"], as_index=False)["outstanding_principal"]
+        .sum()
+        .rename(columns={"outstanding_principal": "par_90_exposure"})
+    )
+    kpi_df = (
+        kpi_df.merge(par30_df, on=["product_family", "region"], how="left")
+        .merge(par90_df, on=["product_family", "region"], how="left")
+    )
+    kpi_df["par_30_exposure"] = kpi_df["par_30_exposure"].fillna(0.0)
+    kpi_df["par_90_exposure"] = kpi_df["par_90_exposure"].fillna(0.0)
 
     bucket_order = {
         "0 DPD (Current)": 1,
@@ -721,15 +765,19 @@ def build_dashboard_dataframes(up_df: pd.DataFrame, source_table_label: str):
     bucket_df["bucket_sort_order"] = bucket_df["dpd_bucket"].map(bucket_order).fillna(9)
 
     triggered = df[df["triggered_ews"] != "None"].copy()
+    rule_ids = triggered["triggered_ews"].astype(str).str.split(":").str[0].str.strip()
+    base_alert_ids = "ALT_" + triggered["loan_id"].astype(str) + "_" + rule_ids
+    dup_seq = base_alert_ids.groupby(base_alert_ids).cumcount()
+    alert_ids = np.where(dup_seq == 0, base_alert_ids, base_alert_ids + "_" + (dup_seq + 1).astype(str))
     alerts_df = pd.DataFrame(
         {
-            "alert_id": [f"ALT_{i+1:04d}" for i in range(len(triggered))],
+            "alert_id": alert_ids,
             "loan_id": triggered["loan_id"].values,
             "customer_token": triggered["loan_id"].values,
             "product_family": triggered["product_family"].values,
-            "branch_name": triggered["region"].values + "_Branch",
+            "branch_name": triggered["region"].astype(str).values + "_Branch",
             "region": triggered["region"].values,
-            "rule_id": triggered["triggered_ews"].str.split(":").str[0].values,
+            "rule_id": rule_ids.values,
             "severity": "MEDIUM",
             "trigger_date": today_str,
             "reason_summary": triggered["triggered_ews"].values,
@@ -758,14 +806,31 @@ def build_dashboard_dataframes(up_df: pd.DataFrame, source_table_label: str):
         }
     ).sort_values("risk_probability", ascending=False, na_position="last")
 
+    n_total = len(df)
+    neg_bal_fail = int(((df["outstanding_principal"] < 0) | (df["overdue_amount"] < 0)).sum())
+    neg_dpd_fail = int((df["dpd"] < 0).sum())
+    dup_loan_fail = int(df["loan_id"].duplicated().sum())
+    valid_buckets = set(bucket_order.keys())
+    bucket_fail = int((~df["dpd_bucket"].isin(valid_buckets)).sum())
+    dq_hold_cnt = int(alerts_df["rule_id"].eq("EWS-008").sum()) if not alerts_df.empty else 0
+    pd_leak_fail = int(((df["dpd"] >= 30) & df["risk_probability"].notna()).sum())
+
+    def _dq_status(fails: int, warn_only: bool = False) -> str:
+        if fails == 0:
+            return "PASSED (100%)"
+        if warn_only:
+            return f"REVIEW ({fails:,} flagged)"
+        pct = ((n_total - fails) / max(1, n_total)) * 100.0
+        return f"FAILED ({fails:,} issues | {pct:.1f}%)"
+
     source_dq_df = pd.DataFrame(
         [
-            ("DQ-001", "Non-Negative Principal & Overdue", source_table_label, len(df), "PASSED (100%)"),
-            ("DQ-002", "DPD Non-Negative Integer Check", source_table_label, len(df), "PASSED (100%)"),
-            ("DQ-003", "Unique Loan-Snapshot Grain", source_table_label, len(df), "PASSED (100%)"),
-            ("DQ-004", "RBI SMA Bucket Boundary Integrity", source_table_label, len(df), "PASSED (100%)"),
-            ("DQ-005", "EWS Rule Trigger & DPD Consistency", source_table_label, len(alerts_df), "PASSED (100%)"),
-            ("DQ-006", "PD Eligibility Gate (<30 DPD Only)", source_table_label, len(df), "PASSED (100%)"),
+            ("DQ-001", "Non-Negative Principal & Overdue", source_table_label, n_total, _dq_status(neg_bal_fail)),
+            ("DQ-002", "DPD Non-Negative Integer Check", source_table_label, n_total, _dq_status(neg_dpd_fail)),
+            ("DQ-003", "Unique Loan-Snapshot Grain", source_table_label, n_total, _dq_status(dup_loan_fail)),
+            ("DQ-004", "RBI SMA Bucket Boundary Integrity", source_table_label, n_total, _dq_status(bucket_fail)),
+            ("DQ-005", "EWS Rule Trigger & Overdue Anomaly Check", source_table_label, len(alerts_df), _dq_status(dq_hold_cnt, warn_only=True)),
+            ("DQ-006", "PD Eligibility Gate (<30 DPD Only)", source_table_label, n_total, _dq_status(pd_leak_fail)),
         ],
         columns=["check_id", "rule_name", "table_name", "records_checked", "status"],
     )
@@ -897,11 +962,13 @@ def generate_executive_pdf_memo(
 
     pdf.set_font("Helvetica", "", 9)
     if not alerts_df.empty:
+        alerts_num = alerts_df.copy()
+        alerts_num["_pos_num"] = pd.to_numeric(alerts_num["outstanding_principal"], errors="coerce").fillna(0.0)
         sev_grp = (
-            alerts_df.groupby("severity", as_index=False)
-            .agg(cnt=("alert_id", "count"), exp=("outstanding_principal", lambda s: float(s.astype(float).sum()) / 1e5))
+            alerts_num.groupby("severity", as_index=False)
+            .agg(cnt=("alert_id", "count"), exp=("_pos_num", lambda s: float(s.sum()) / 1e5))
         )
-        for _, r in sev_grp.iterrows():
+        for _, r in sev_grp.head(8).iterrows():
             pdf.set_xy(10, y_curr)
             pdf.cell(60, 7, _pdf_safe(r["severity"]), border=1)
             pdf.cell(60, 7, f"{int(r['cnt']):,}", border=1)
@@ -931,16 +998,17 @@ def generate_executive_pdf_memo(
     pdf.set_font("Helvetica", "", 8.5)
     top5 = scores_df.copy()
     if not top5.empty:
-        top5["pos_num"] = top5["outstanding_principal"].astype(float)
-        top5 = top5.sort_values(["dpd", "pos_num"], ascending=[False, False]).head(5)
+        top5["pos_num"] = pd.to_numeric(top5["outstanding_principal"], errors="coerce").fillna(0.0)
+        top5["dpd_num"] = pd.to_numeric(top5["dpd"], errors="coerce").fillna(0).astype(int)
+        top5 = top5.sort_values(["dpd_num", "pos_num"], ascending=[False, False]).head(5)
         for _, r in top5.iterrows():
             pd_txt = f"{float(r['risk_probability']):.2%}" if pd.notna(r["risk_probability"]) else str(r["risk_band"])
             pdf.set_xy(10, y_curr)
             pdf.cell(32, 7, _pdf_safe(r["loan_id"])[:16], border=1)
             pdf.cell(42, 7, _pdf_safe(r["product_family"])[:22], border=1)
             pdf.cell(26, 7, _pdf_safe(r["region"])[:14], border=1)
-            pdf.cell(18, 7, str(int(r["dpd"])), border=1)
-            pdf.cell(36, 7, f"{float(r['outstanding_principal']):,.0f}", border=1)
+            pdf.cell(18, 7, str(int(r["dpd_num"])), border=1)
+            pdf.cell(36, 7, f"{float(r['pos_num']):,.0f}", border=1)
             pdf.cell(36, 7, _pdf_safe(pd_txt)[:18], border=1, ln=True)
             y_curr += 7
 
@@ -1036,9 +1104,9 @@ if st.session_state.auth_user is None and _google_oidc_configured():
         pass
 
 if st.session_state.get("scroll_to_top", False):
-    components.html(
+    st.html(
         "<script>window.parent.document.querySelector('section.main')?.scrollTo({top: 0, behavior: 'smooth'});</script>",
-        height=0,
+        unsafe_allow_javascript=True,
     )
     st.session_state["scroll_to_top"] = False
 
@@ -1050,7 +1118,12 @@ apply_glass_theme(dark_glass, compact_cards, is_logged_in=is_logged_in)
 # ---------------------------------------------------------------------------
 # Dynamic Tenant-Branded Hero Header
 # ---------------------------------------------------------------------------
-active_source = get_active_source()
+active_source = get_active_source() if is_logged_in else "SYNTHETIC_DEMO"
+if is_logged_in:
+    if active_source == "CSV_UPLOAD" and "tenant_uploaded_df" not in st.session_state:
+        active_source = "SYNTHETIC_DEMO"
+    elif active_source == "BYODB_SQL" and "tenant_byodb_df" not in st.session_state:
+        active_source = "SYNTHETIC_DEMO"
 hero_title = (
     st.session_state.auth_user.get("desk_title", "CR-EWIS Risk & Early Warning Command Center")
     if is_logged_in
@@ -1117,7 +1190,7 @@ if not is_logged_in:
         if st.button(
             "⚡ Enter Free Synthetic Demo Mode",
             type="primary",
-            use_container_width=True,
+            width="stretch",
             key="enter_free_demo_btn",
         ):
             st.session_state.auth_user = {
@@ -1139,7 +1212,7 @@ if not is_logged_in:
 
         # Google Sign-In (OIDC) — Clean UI without exposing internal config paths
         if _google_oidc_configured():
-            if st.button("🌐 Continue with Google Sign-In", use_container_width=True, key="google_oidc_btn"):
+            if st.button("🌐 Continue with Google Sign-In", width="stretch", key="google_oidc_btn"):
                 st.login("google")
 
         auth_mode = st.tabs(["Workspace Sign In", f"Create Paid Workspace (₹{ADMIN_BASE_FEE_INR} + ₹{ADDITIONAL_USER_FEE_INR}/User)"])
@@ -1155,7 +1228,7 @@ if not is_logged_in:
                 key="saas_login_21_chk",
             )
 
-            if st.button("Sign In to Dedicated Workspace", use_container_width=True, key="saas_login_submit"):
+            if st.button("Sign In to Dedicated Workspace", width="stretch", key="saas_login_submit"):
                 if not age_ack_login:
                     st.error("Access restricted: Please confirm 21+ Authorised Operator status.")
                 else:
@@ -1213,35 +1286,38 @@ if not is_logged_in:
                 key="reg_auto_activate",
             )
 
-            if st.button(f"Submit & Provision Workspace (₹{total_payable:,})", type="primary", use_container_width=True, key="reg_submit_btn"):
-                try:
-                    org_id, tenant_rec = create_tenant_workspace(
-                        org_name=new_org,
-                        admin_name=new_admin_name,
-                        admin_email=new_admin_email,
-                        admin_password=new_admin_pwd,
-                        additional_seats=int(add_seats_n),
-                        payment_ref=upi_ref,
-                        auto_activate=instant_activate_demo,
-                    )
-                    st.session_state.auth_user = {
-                        "tier": "PAID_TENANT" if tenant_rec["status"] == "ACTIVE" else "PENDING_TENANT",
-                        "org_id": org_id,
-                        "org_name": tenant_rec["org_name"],
-                        "desk_title": tenant_rec["desk_title"],
-                        "workspace_status": tenant_rec["status"],
-                        "user_id": tenant_rec["users"][0]["user_id"],
-                        "name": tenant_rec["admin_name"],
-                        "email": tenant_rec["admin_email"],
-                        "role": "Workspace Admin",
-                        "auth_provider": "Email/Password",
-                    }
-                    st.session_state.adult_21_verified = True
-                    st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"
-                    st.session_state["scroll_to_top"] = True
-                    st.rerun()
-                except ValueError as err:
-                    st.error(str(err))
+            if st.button(f"Submit & Provision Workspace (₹{total_payable:,})", type="primary", width="stretch", key="reg_submit_btn"):
+                if new_admin_email.strip().lower() == _get_platform_owner_email():
+                    st.error("This email is reserved for the Platform Owner account. Use Google Sign-In or Super Admin credentials.")
+                else:
+                    try:
+                        org_id, tenant_rec = create_tenant_workspace(
+                            org_name=new_org,
+                            admin_name=new_admin_name,
+                            admin_email=new_admin_email,
+                            admin_password=new_admin_pwd,
+                            additional_seats=int(add_seats_n),
+                            payment_ref=upi_ref,
+                            auto_activate=instant_activate_demo,
+                        )
+                        st.session_state.auth_user = {
+                            "tier": "PAID_TENANT" if tenant_rec["status"] == "ACTIVE" else "PENDING_TENANT",
+                            "org_id": org_id,
+                            "org_name": tenant_rec["org_name"],
+                            "desk_title": tenant_rec["desk_title"],
+                            "workspace_status": tenant_rec["status"],
+                            "user_id": tenant_rec["users"][0]["user_id"],
+                            "name": tenant_rec["admin_name"],
+                            "email": tenant_rec["admin_email"],
+                            "role": "Workspace Admin",
+                            "auth_provider": "Email/Password",
+                        }
+                        st.session_state.adult_21_verified = True
+                        st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"
+                        st.session_state["scroll_to_top"] = True
+                        st.rerun()
+                    except ValueError as err:
+                        st.error(str(err))
 
         if st.session_state.get("show_login_terms", False):
             st.markdown(
@@ -1274,7 +1350,11 @@ if tenant_obj is not None:
     current_user["workspace_status"] = tenant_obj.get("status", "PENDING_PAYMENT_VERIFICATION")
     current_user["tier"] = "PAID_TENANT" if tenant_obj.get("status") == "ACTIVE" else "PENDING_TENANT"
 
-is_platform_owner = current_user.get("email", "").lower() == _get_platform_owner_email()
+is_platform_owner = (
+    current_user.get("email", "").lower() == _get_platform_owner_email()
+    and current_user.get("role") == "Platform Owner"
+    and current_user.get("auth_provider") in ("Google Sign-In", "Super Admin Secret")
+)
 is_paid_tenant = (current_user.get("tier") == "PAID_TENANT") or is_platform_owner
 user_role = "Platform Owner" if is_platform_owner else current_user.get("role", "Demo Evaluator")
 is_workspace_admin = (user_role == "Workspace Admin" and tenant_obj is not None) or is_platform_owner
@@ -1313,12 +1393,13 @@ with st.sidebar:
         """,
         unsafe_allow_html=True,
     )
-    if st.button("🚪 Logout", use_container_width=True):
+    if st.button("🚪 Logout", width="stretch"):
         if current_user.get("auth_provider") == "Google Sign-In" and hasattr(st, "logout"):
             try:
                 st.logout()
             except Exception:
                 pass
+        _purge_session_tenant_state()
         st.session_state.auth_user = None
         st.session_state.adult_21_verified = False
         st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"
@@ -1336,13 +1417,19 @@ with st.sidebar:
 
     render_data_source_sidebar(is_paid_tenant=is_paid_tenant, on_upgrade_click=_jump_to_upgrade)
 
+    pending_nav = st.session_state.pop("_pending_nav_tab", None)
+    if pending_nav in available_tabs:
+        st.session_state["active_tab"] = pending_nav
+        st.session_state["sidebar_nav_radio"] = pending_nav
+    elif st.session_state.get("sidebar_nav_radio") not in available_tabs:
+        st.session_state["sidebar_nav_radio"] = st.session_state["active_tab"]
+
     def _on_sidebar_nav():
         st.session_state["active_tab"] = st.session_state["sidebar_nav_radio"]
 
     st.radio(
         "Navigate Workspace",
         available_tabs,
-        index=available_tabs.index(st.session_state["active_tab"]),
         key="sidebar_nav_radio",
         on_change=_on_sidebar_nav,
     )
@@ -1369,7 +1456,12 @@ page = st.session_state["active_tab"]
 # ---------------------------------------------------------------------------
 # Tenant-Isolated Portfolio Loading (Zero Developer DB Auto-Connect)
 # ---------------------------------------------------------------------------
-active_source = get_active_source()
+active_source = get_active_source() if is_logged_in else "SYNTHETIC_DEMO"
+if is_logged_in:
+    if active_source == "CSV_UPLOAD" and "tenant_uploaded_df" not in st.session_state:
+        active_source = "SYNTHETIC_DEMO"
+    elif active_source == "BYODB_SQL" and "tenant_byodb_df" not in st.session_state:
+        active_source = "SYNTHETIC_DEMO"
 
 if current_user.get("tier") == "PENDING_TENANT" and not is_platform_owner:
     st.warning(
@@ -1552,7 +1644,7 @@ if page == "01 Executive Portfolio":
                 data=pdf_bytes,
                 file_name=f"CR_EWIS_Risk_Memo_{org_id}_{latest_date}.pdf",
                 mime="application/pdf",
-                use_container_width=True,
+                width="stretch",
             )
         else:
             html_bytes = generate_executive_html_memo(
@@ -1571,7 +1663,7 @@ if page == "01 Executive Portfolio":
                 data=html_bytes,
                 file_name=f"CR_EWIS_Risk_Memo_{org_id}_{latest_date}.html",
                 mime="text/html",
-                use_container_width=True,
+                width="stretch",
             )
 
     bucket_summary = (
@@ -1607,10 +1699,10 @@ if page == "01 Executive Portfolio":
                 )
                 fig_b.update_traces(texttemplate="₹%{text:.1f}L", textposition="outside")
                 fig_b.update_layout(showlegend=False, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin=dict(t=24, b=10, l=10, r=10), yaxis_title="₹ Lakhs", xaxis_title="")
-                st.plotly_chart(fig_b, use_container_width=True)
+                st.plotly_chart(fig_b, width="stretch")
             else:
                 st.bar_chart(chart_b.set_index("dpd_bucket")["Exposure_Lakhs"], color="#3B82F6")
-        st.dataframe(bucket_summary, use_container_width=True, hide_index=True)
+        st.dataframe(bucket_summary, width="stretch", hide_index=True)
 
     with c_right:
         st.markdown('<div class="glass-section"><strong>Regional PAR 30+ Exposure by Product (₹ Lakhs)</strong></div>', unsafe_allow_html=True)
@@ -1627,10 +1719,10 @@ if page == "01 Executive Portfolio":
                     template=chart_template,
                 )
                 fig_r.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin=dict(t=24, b=10, l=10, r=10), yaxis_title="₹ Lakhs", xaxis_title="")
-                st.plotly_chart(fig_r, use_container_width=True)
+                st.plotly_chart(fig_r, width="stretch")
             else:
                 st.bar_chart(chart_r.groupby("region")["PAR30_Lakhs"].sum(), color="#F59E0B")
-        st.dataframe(prod_reg, use_container_width=True, hide_index=True)
+        st.dataframe(prod_reg, width="stretch", hide_index=True)
 
 # ===========================================================================
 # PAGE 02: EARLY WARNING WORKBENCH
@@ -1678,7 +1770,7 @@ elif page == "02 Early Warning Workbench":
         file_name=f"crewis_ews_alerts_{org_id}.csv",
         mime="text/csv",
     )
-    st.dataframe(sub_alerts, use_container_width=True, hide_index=True)
+    st.dataframe(sub_alerts, width="stretch", hide_index=True)
 
     with st.expander("🔍 Loan-Level 360° Telemetry Inspector", expanded=True):
         all_loan_ids = scores_df["loan_id"].tolist() if not scores_df.empty else []
@@ -1731,7 +1823,7 @@ elif page == "02 Early Warning Workbench":
     org_logs = st.session_state.get("tenant_audit_logs", {}).get(org_id, [])
     if org_logs:
         st.markdown('<div class="glass-section"><strong>Tenant Session Audit Log (Volatile RAM)</strong></div>', unsafe_allow_html=True)
-        st.dataframe(pd.DataFrame(org_logs), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(org_logs), width="stretch", hide_index=True)
 
 # ===========================================================================
 # PAGE 03: PREDICTIVE PD SCORES & MACRO STRESS-TESTING SIMULATOR
@@ -1752,7 +1844,7 @@ elif page == "03 Predictive PD Scores":
 
     col_a, col_b = st.columns([1.2, 2])
     with col_a:
-        st.dataframe(band_counts, use_container_width=True, hide_index=True)
+        st.dataframe(band_counts, width="stretch", hide_index=True)
     with col_b:
         if HAS_PLOTLY and not band_counts.empty:
             max_cnt = max(1, int(band_counts["Loan Count"].max()))
@@ -1783,7 +1875,7 @@ elif page == "03 Predictive PD Scores":
                 xaxis=dict(categoryorder="array", categoryarray=PD_BAND_ORDER),
                 yaxis=dict(range=[0, max_cnt * 1.18], rangemode="nonnegative"),
             )
-            st.plotly_chart(fig_pd, use_container_width=True)
+            st.plotly_chart(fig_pd, width="stretch")
         else:
             st.bar_chart(band_counts.set_index("Risk Band")["Loan Count"], color="#3B82F6")
 
@@ -1843,7 +1935,7 @@ elif page == "03 Predictive PD Scores":
         file_name=f"crewis_pd_scores_{org_id}.csv",
         mime="text/csv",
     )
-    st.dataframe(scores_df.head(200), use_container_width=True, hide_index=True)
+    st.dataframe(scores_df.head(200), width="stretch", hide_index=True)
 
 # ===========================================================================
 # PAGE 04: DATA QUALITY & GOVERNANCE
@@ -1855,7 +1947,7 @@ elif page == "04 Data Quality & Governance":
     st.markdown('<div class="glass-section"><strong>1. Source-to-Mart Data Quality Checks (DQ-001 to DQ-006)</strong></div>', unsafe_allow_html=True)
     st.dataframe(
         source_dq_df[["check_id", "rule_name", "table_name", "records_checked", "status"]],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 
@@ -1871,7 +1963,7 @@ elif page == "04 Data Quality & Governance":
         ],
         columns=["check_id", "rule_name", "table_name", "records_checked", "status"],
     )
-    st.dataframe(uat_gov_df, use_container_width=True, hide_index=True)
+    st.dataframe(uat_gov_df, width="stretch", hide_index=True)
 
 # ===========================================================================
 # PAGE 05: PRIVACY, LEGAL & DATA RIGHTS (COMMERCIAL & PRICING UPDATED)
@@ -1958,7 +2050,7 @@ elif page == "05 Privacy, Legal & Data Rights":
             (18, "Licensed Fonts & Images", "System sans-serif stack & standard Unicode icons"),
             (19, "Data Deletion Request Option", "Self-service erasure form in Tab 3"),
         ], columns=["#", "Control", "Verification Status"])
-        st.dataframe(checklist, use_container_width=True, hide_index=True)
+        st.dataframe(checklist, width="stretch", hide_index=True)
 
 # ===========================================================================
 # PAGE 06: FRONTEND ADMIN & WORKSPACE SETTINGS (ADMIN / PLATFORM OWNER ONLY)
@@ -1984,11 +2076,14 @@ elif page == ADMIN_TAB and is_workspace_admin:
             b_org = st.text_input("Organization / NBFC Name", value=tenant_obj.get("org_name", ""))
             b_desk = st.text_input("Command Center Header Title", value=tenant_obj.get("desk_title", ""))
             if st.form_submit_button("Save Workspace Branding"):
-                updated = update_workspace_branding(org_id, b_org, b_desk)
-                st.session_state.auth_user["org_name"] = updated["org_name"]
-                st.session_state.auth_user["desk_title"] = updated["desk_title"]
-                st.success("Workspace branding updated across header and PDF exports.")
-                st.rerun()
+                try:
+                    updated = update_workspace_branding(org_id, b_org, b_desk)
+                    st.session_state.auth_user["org_name"] = updated["org_name"]
+                    st.session_state.auth_user["desk_title"] = updated["desk_title"]
+                    st.success("Workspace branding updated across header and PDF exports.")
+                    st.rerun()
+                except ValueError as err:
+                    st.error(str(err))
 
         # 2. Seat Quota & User Invitation / Status Toggle
         st.markdown('<div class="glass-section"><strong>2. User &amp; Seat Management (₹100 per Additional User Seat)</strong></div>', unsafe_allow_html=True)
@@ -2005,7 +2100,7 @@ elif page == ADMIN_TAB and is_workspace_admin:
                 for u in users_list
             ]
         )
-        st.dataframe(users_df, use_container_width=True, hide_index=True)
+        st.dataframe(users_df, width="stretch", hide_index=True)
 
         inv_col, seat_col = st.columns([1.4, 1.0], gap="large")
         with inv_col:
@@ -2016,28 +2111,30 @@ elif page == ADMIN_TAB and is_workspace_admin:
                 u_pwd = st.text_input("Assign Temporary Password (min 8 chars)", value="", type="password", placeholder="••••••••")
                 u_role = st.selectbox("Assign Role", ["Analyst", "Manager", "Auditor"])
                 if st.form_submit_button("Create User Seat"):
-                    try:
-                        invite_tenant_user(org_id, u_name, u_email, u_pwd, u_role)
-                        st.success(f"User `{u_email}` created under `{org_id}` ({used_seats + 1}/{purchased_seats} seats used).")
-                        st.rerun()
-                    except ValueError as err:
-                        st.error(str(err))
+                    if u_email.strip().lower() == _get_platform_owner_email():
+                        st.error("This email is reserved for the Platform Owner account.")
+                    else:
+                        try:
+                            invite_tenant_user(org_id, u_name, u_email, u_pwd, u_role)
+                            st.success(f"User `{u_email}` created under `{org_id}` ({used_seats + 1}/{purchased_seats} seats used).")
+                            st.rerun()
+                        except ValueError as err:
+                            st.error(str(err))
 
             non_admin_users = [u for u in users_list if u["role"] != "Workspace Admin"]
             if non_admin_users:
                 st.markdown("#### Manage Seat Status (`Active` / `Suspended`)")
-                sel_u_label = st.selectbox(
+                target_u = st.selectbox(
                     "Select Team Member",
-                    [f"{u['name']} ({u['email']}) — {u['status']}" for u in non_admin_users],
+                    options=non_admin_users,
+                    format_func=lambda u: f"{u['name']} ({u['email']}) — {u['status']}",
                     key="toggle_user_sel",
                 )
-                sel_u_email = sel_u_label.split("(")[1].split(")")[0].strip()
-                target_u = next(u for u in non_admin_users if u["email"] == sel_u_email)
                 t_c1, t_c2 = st.columns(2)
-                if t_c1.button("Set Active", key="set_user_active_btn", use_container_width=True):
+                if t_c1.button("Set Active", key="set_user_active_btn", width="stretch"):
                     toggle_tenant_user_status(org_id, target_u["user_id"], "Active")
                     st.rerun()
-                if t_c2.button("Suspend Seat", key="set_user_susp_btn", use_container_width=True):
+                if t_c2.button("Suspend Seat", key="set_user_susp_btn", width="stretch"):
                     toggle_tenant_user_status(org_id, target_u["user_id"], "Suspended")
                     st.rerun()
 
@@ -2077,19 +2174,20 @@ elif page == ADMIN_TAB and is_workspace_admin:
                         for t in all_tenants
                     ]
                 ),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
         if all_payments:
             st.markdown("#### Payment & Seat Expansion Requests")
-            st.dataframe(pd.DataFrame(all_payments), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(all_payments), width="stretch", hide_index=True)
             pending_reqs = [p for p in all_payments if p["status"] == "PENDING"]
             if pending_reqs:
                 sel_pay = st.selectbox(
                     "Select Pending Payment Request to Approve",
-                    [f"{p['request_id']} | {p['org_name']} | ₹{p['amount_inr']} | Ref: {p['payment_ref']}" for p in pending_reqs],
+                    options=pending_reqs,
+                    format_func=lambda p: f"{p['request_id']} | {p['org_name']} | ₹{p['amount_inr']} | Ref: {p['payment_ref']}",
                 )
-                req_id = sel_pay.split("|")[0].strip()
+                req_id = sel_pay["request_id"]
                 if st.button("✅ Approve Payment & Activate Workspace / Seats", type="primary"):
                     approve_payment_request(req_id)
                     st.success(f"Approved `{req_id}` and activated tenant privileges.")

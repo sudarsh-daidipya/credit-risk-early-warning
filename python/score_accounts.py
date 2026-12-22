@@ -28,7 +28,7 @@ def get_db_connection():
         port=int(os.getenv("DB_PORT", "5432")),
         dbname=os.getenv("DB_NAME", "crewis_db"),
         user=os.getenv("DB_USER", "postgres"),
-        password=os.getenv("DB_PASSWORD", ""),
+        password=os.getenv("DB_PASSWORD") or os.getenv("POSTGRES_PASSWORD") or os.getenv("PGPASSWORD", ""),
     )
 
 
@@ -106,14 +106,17 @@ def main():
             b.loan_id,
             COUNT(fp.payment_txn_id) FILTER (
                 WHERE fp.payment_status IN ('FAILED', 'BOUNCED')
+                  AND fp.payment_date <= b.score_date
                   AND fp.payment_date >= b.score_date - INTERVAL '90 days'
             ) AS bounce_count_90d,
             COUNT(fp.payment_txn_id) FILTER (
                 WHERE fp.payment_status = 'PARTIAL'
+                  AND fp.payment_date <= b.score_date
                   AND fp.payment_date >= b.score_date - INTERVAL '90 days'
             ) AS partial_count_90d,
             COALESCE(SUM(fp.payment_amount) FILTER (
                 WHERE fp.payment_status IN ('SUCCESS', 'PARTIAL')
+                  AND fp.payment_date <= b.score_date
                   AND fp.payment_date >= b.score_date - INTERVAL '90 days'
             ), 0) AS paid_amt_90d
         FROM base b
@@ -123,9 +126,12 @@ def main():
     coll_agg AS (
         SELECT
             b.loan_id,
-            COUNT(fca.activity_id) AS outreach_count_prior,
             COUNT(fca.activity_id) FILTER (
-                WHERE fca.outcome_code = 'CONTACTED_PTP' AND fca.ptp_kept_flag IS FALSE
+                WHERE fca.activity_date <= b.score_date
+            ) AS outreach_count_prior,
+            COUNT(fca.activity_id) FILTER (
+                WHERE fca.activity_date <= b.score_date
+                  AND fca.outcome_code = 'CONTACTED_PTP' AND fca.ptp_kept_flag IS FALSE
             ) AS broken_ptp_prior
         FROM base b
         LEFT JOIN mart.fact_collection_activity fca ON b.loan_id = fca.loan_id
@@ -163,7 +169,7 @@ def main():
         ]
 
         probs = model.predict_proba(eligible_df[feature_cols])[:, 1]
-        eligible_df["risk_probability"] = np.round(probs, 4) if "np" in globals() else [round(float(p), 4) for p in probs]
+        eligible_df["risk_probability"] = [round(float(p), 4) for p in probs]
         eligible_df["risk_band"] = [assign_risk_band(p) for p in eligible_df["risk_probability"]]
         eligible_df["top_reason_codes"] = [json.dumps(derive_reason_codes(row)) for _, row in eligible_df.iterrows()]
         eligible_df["eligibility_status"] = "ELIGIBLE"
@@ -175,7 +181,7 @@ def main():
             for r in excluded_df.itertuples()
         ]
         excluded_df["eligibility_status"] = [
-            "EXCLUDED_ALREADY_30PLUS" if r.dpd_at_score_date >= 30 else "EXCLUDED_CLOSED"
+            "EXCLUDED_ALREADY_30PLUS" if r.dpd_at_score_date >= 30 else f"EXCLUDED_{r.account_status}"
             for r in excluded_df.itertuples()
         ]
 
