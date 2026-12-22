@@ -14,15 +14,18 @@ import re
 import secrets
 import tempfile
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+from app.pricing import PLANS, calculate_gst_breakdown
+from app.telegram_otp import normalize_phone
 
 CONTROL_STORE_PATH = Path(__file__).resolve().parent.parent / "data" / "saas_control_plane.json"
 _STORE_LOCK = threading.Lock()
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
-ADMIN_BASE_FEE_INR = 200
+ADMIN_BASE_FEE_INR = 500
 ADDITIONAL_USER_FEE_INR = 100
 
 
@@ -84,16 +87,24 @@ def create_tenant_workspace(
     admin_name: str,
     admin_email: str,
     admin_password: str,
-    additional_seats: int,
-    payment_ref: str,
+    additional_seats: int = 0,
+    payment_ref: str = "",
     auto_activate: bool = False,
+    phone: str = "",
+    telegram_chat_id: str = "",
+    plan_code: str = "LITE",
 ) -> Tuple[str, Dict[str, Any]]:
-    """Registers a new isolated tenant workspace (org_id) with ₹200 base + ₹100/seat pricing."""
+    """Registers a new isolated tenant workspace (org_id) with optional phone, Telegram link, and plan."""
     org_clean = org_name.strip()
     admin_clean = admin_name.strip()
     email_clean = admin_email.strip().lower()
-    ref_clean = payment_ref.strip()
+    ref_clean = payment_ref.strip() or "PENDING_RAZORPAY"
     add_seats = max(0, int(additional_seats))
+    plan_key = str(plan_code or "LITE").strip().upper()
+    if plan_key not in PLANS:
+        plan_key = "LITE"
+
+    phone_clean = normalize_phone(phone) if phone.strip() else ""
 
     if not org_clean or not admin_clean or not email_clean or not admin_password:
         raise ValueError("Organization Name, Admin Name, Email, and Password are required.")
@@ -101,8 +112,8 @@ def create_tenant_workspace(
         raise ValueError("Enter a valid Admin email address (e.g., admin@yourcompany.com).")
     if len(admin_password) < 8:
         raise ValueError("Admin password must be at least 8 characters long.")
-    if not ref_clean:
-        raise ValueError("Enter a valid UPI / Bank Transfer Reference ID to submit activation.")
+    if auto_activate and not payment_ref.strip():
+        raise ValueError("Enter a valid payment reference ID to activate.")
 
     store = _load_store()
     for t in store["tenants"].values():
@@ -111,11 +122,19 @@ def create_tenant_workspace(
         for u in t.get("users", []):
             if u.get("email") == email_clean:
                 raise ValueError("This email is already registered in an existing workspace.")
+            if phone_clean and u.get("phone") == phone_clean:
+                raise ValueError("This mobile number is already registered in an existing workspace.")
 
+    plan_spec = PLANS[plan_key]
+    bill = calculate_gst_breakdown(plan_key)
     org_id = f"ORG_{secrets.token_hex(4).upper()}"
-    total_fee = calculate_workspace_total_inr(add_seats)
-    total_seats = 1 + add_seats  # 1 Super Admin seat included in ₹200 base + N additional seats
+    total_seats = max(1 + add_seats, plan_spec.included_seats)
     status = "ACTIVE" if auto_activate else "PENDING_PAYMENT_VERIFICATION"
+    expires_at = (
+        (datetime.now(timezone.utc) + timedelta(days=plan_spec.duration_days)).strftime("%Y-%m-%d %H:%M:%S UTC")
+        if auto_activate
+        else ""
+    )
 
     tenant_record = {
         "org_id": org_id,
@@ -123,10 +142,16 @@ def create_tenant_workspace(
         "desk_title": f"{org_clean} — Credit Risk & EWS Command Center",
         "admin_name": admin_clean,
         "admin_email": email_clean,
+        "admin_phone": phone_clean,
         "status": status,
+        "plan_code": plan_key,
+        "plan_name": plan_spec.name,
+        "plan_expires_at": expires_at,
         "purchased_seats": total_seats,
         "additional_seats": add_seats,
-        "total_billed_inr": total_fee,
+        "total_billed_inr": bill["total_inr"] if auto_activate else 0.0,
+        "base_amount_inr": bill["base_inr"],
+        "gst_amount_inr": bill["gst_total_inr"],
         "payment_ref": ref_clean,
         "created_at": _now_utc(),
         "users": [
@@ -134,6 +159,8 @@ def create_tenant_workspace(
                 "user_id": f"USR_{secrets.token_hex(3).upper()}",
                 "name": admin_clean,
                 "email": email_clean,
+                "phone": phone_clean,
+                "telegram_chat_id": str(telegram_chat_id).strip(),
                 "password_hash": hash_password(admin_password),
                 "role": "Workspace Admin",
                 "status": "Active",
@@ -150,9 +177,12 @@ def create_tenant_workspace(
             "org_id": org_id,
             "org_name": org_clean,
             "admin_email": email_clean,
-            "request_type": "NEW_WORKSPACE",
+            "request_type": f"PLAN_{plan_key}",
+            "plan_code": plan_key,
             "seats_added": total_seats,
-            "amount_inr": total_fee,
+            "base_inr": bill["base_inr"],
+            "gst_inr": bill["gst_total_inr"],
+            "amount_inr": bill["total_inr"],
             "payment_ref": ref_clean,
             "status": "APPROVED" if auto_activate else "PENDING",
             "submitted_at": _now_utc(),
@@ -162,33 +192,137 @@ def create_tenant_workspace(
     return org_id, tenant_record
 
 
-def authenticate_tenant_user(email: str, password: str) -> Optional[Dict[str, Any]]:
-    """Authenticates a user against isolated tenant records and returns session payload."""
-    email_clean = email.strip().lower()
-    if not email_clean or not password:
+def _build_session_payload(org_id: str, tenant: Dict[str, Any], usr: Dict[str, Any], provider: str) -> Dict[str, Any]:
+    return {
+        "tier": "PAID_TENANT" if tenant.get("status") == "ACTIVE" else "PENDING_TENANT",
+        "org_id": org_id,
+        "org_name": tenant["org_name"],
+        "desk_title": tenant.get("desk_title", tenant["org_name"]),
+        "workspace_status": tenant.get("status", "PENDING_PAYMENT_VERIFICATION"),
+        "plan_code": tenant.get("plan_code", "LITE"),
+        "plan_name": tenant.get("plan_name", "Lite Plan"),
+        "plan_expires_at": tenant.get("plan_expires_at", ""),
+        "user_id": usr["user_id"],
+        "name": usr["name"],
+        "email": usr["email"],
+        "phone": usr.get("phone", ""),
+        "telegram_chat_id": usr.get("telegram_chat_id", ""),
+        "role": usr["role"],
+        "auth_provider": provider,
+    }
+
+
+def authenticate_tenant_user(identifier: str, password: str) -> Optional[Dict[str, Any]]:
+    """Authenticates a user by email OR 10-digit mobile number against isolated tenant records."""
+    ident_raw = identifier.strip()
+    if not ident_raw or not password:
         return None
+    email_clean = ident_raw.lower()
+    phone_clean = ""
+    if "@" not in ident_raw:
+        try:
+            phone_clean = normalize_phone(ident_raw)
+        except ValueError:
+            return None
 
     store = _load_store()
     for org_id, tenant in store["tenants"].items():
         for usr in tenant.get("users", []):
-            if usr.get("email") == email_clean:
+            matched = (usr.get("email") == email_clean) or (phone_clean and usr.get("phone") == phone_clean)
+            if matched:
                 if usr.get("status") != "Active":
                     raise ValueError("This user seat is currently Suspended by the Workspace Admin.")
                 if not verify_password(password, usr.get("password_hash", "")):
                     return None
-                return {
-                    "tier": "PAID_TENANT" if tenant.get("status") == "ACTIVE" else "PENDING_TENANT",
-                    "org_id": org_id,
-                    "org_name": tenant["org_name"],
-                    "desk_title": tenant.get("desk_title", tenant["org_name"]),
-                    "workspace_status": tenant.get("status", "PENDING_PAYMENT_VERIFICATION"),
-                    "user_id": usr["user_id"],
-                    "name": usr["name"],
-                    "email": usr["email"],
-                    "role": usr["role"],
-                    "auth_provider": "Email/Password",
-                }
+                return _build_session_payload(org_id, tenant, usr, "Email/Phone Password")
     return None
+
+
+def find_user_by_phone(phone: str) -> Optional[Dict[str, Any]]:
+    """Finds a registered user session payload by normalized mobile number (for Telegram OTP Login)."""
+    phone_clean = normalize_phone(phone)
+    store = _load_store()
+    for org_id, tenant in store["tenants"].items():
+        for usr in tenant.get("users", []):
+            if usr.get("phone") == phone_clean:
+                if usr.get("status") != "Active":
+                    raise ValueError("This user seat is currently Suspended by the Workspace Admin.")
+                return _build_session_payload(org_id, tenant, usr, "Telegram OTP")
+    return None
+
+
+def link_telegram_chat_id(phone: str, chat_id: str) -> bool:
+    """Stores a verified Telegram chat_id for a user matched by phone number."""
+    phone_clean = normalize_phone(phone)
+    store = _load_store()
+    updated = False
+    for tenant in store["tenants"].values():
+        for usr in tenant.get("users", []):
+            if usr.get("phone") == phone_clean:
+                usr["telegram_chat_id"] = str(chat_id).strip()
+                updated = True
+    if updated:
+        _save_store(store)
+    return updated
+
+
+def activate_tenant_plan(
+    org_id: str,
+    plan_code: str,
+    payment_id: str,
+    payment_link_id: str = "",
+    gateway: str = "RAZORPAY",
+) -> Dict[str, Any]:
+    """Activates or upgrades a tenant plan after verified Razorpay payment (idempotent per payment_id)."""
+    plan_key = str(plan_code).strip().upper()
+    if plan_key not in PLANS:
+        raise ValueError(f"Invalid plan code: {plan_code}")
+    plan_spec = PLANS[plan_key]
+    bill = calculate_gst_breakdown(plan_key)
+
+    store = _load_store()
+    tenant = store["tenants"].get(org_id)
+    if not tenant:
+        raise ValueError("Workspace not found.")
+
+    # Idempotency check: do not double-bill or double-extend same payment_id
+    for req in store["payment_requests"]:
+        if payment_id and req.get("payment_ref") == payment_id and req.get("status") == "APPROVED":
+            return tenant
+
+    tenant["status"] = "ACTIVE"
+    tenant["plan_code"] = plan_key
+    tenant["plan_name"] = plan_spec.name
+    tenant["purchased_seats"] = max(int(tenant.get("purchased_seats", 1)), plan_spec.included_seats)
+    tenant["total_billed_inr"] = round(float(tenant.get("total_billed_inr", 0.0)) + bill["total_inr"], 2)
+    tenant["payment_ref"] = payment_id or payment_link_id
+    tenant["plan_expires_at"] = (
+        datetime.now(timezone.utc) + timedelta(days=plan_spec.duration_days)
+    ).strftime("%Y-%m-%d %H:%M:%S UTC")
+
+    store["payment_requests"].insert(
+        0,
+        {
+            "request_id": f"RZP_{secrets.token_hex(3).upper()}",
+            "org_id": org_id,
+            "org_name": tenant["org_name"],
+            "admin_email": tenant["admin_email"],
+            "request_type": f"PLAN_{plan_key}",
+            "plan_code": plan_key,
+            "gateway": gateway,
+            "payment_link_id": payment_link_id,
+            "seats_added": plan_spec.included_seats,
+            "base_inr": bill["base_inr"],
+            "gst_inr": bill["gst_total_inr"],
+            "amount_inr": bill["total_inr"],
+            "payment_ref": payment_id or payment_link_id,
+            "status": "APPROVED",
+            "submitted_at": _now_utc(),
+            "approved_at": _now_utc(),
+        },
+    )
+    _save_store(store)
+    return tenant
 
 
 def resolve_google_oidc_user(email: str, name: str) -> Dict[str, Any]:

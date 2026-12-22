@@ -138,29 +138,33 @@ def test_streamlit_app_footer_nav_admin_parens_and_logout_purge():
             assert not at.exception
             assert at.session_state["active_tab"] == "05 Privacy, Legal & Data Rights"
 
-            # Registering reserved PLATFORM_OWNER_EMAIL must be blocked
+            # Switch to Sign Up screen and test reserved PLATFORM_OWNER_EMAIL block
             at_esc = AppTest.from_file(app_file, default_timeout=15).run()
+            at_esc.segmented_control(key="auth_screen_mode").set_value("Sign Up").run()
             at_esc.text_input(key="reg_org_name").set_value("Spoof Co")
             at_esc.text_input(key="reg_admin_name").set_value("Attacker")
             at_esc.text_input(key="reg_admin_email").set_value("sudarsh06@gmail.com")
             at_esc.text_input(key="reg_admin_pwd").set_value("password123")
-            at_esc.text_input(key="reg_pay_ref").set_value("UTR999")
             at_esc.button(key="reg_submit_btn").click().run()
             assert not at_esc.exception
             assert at_esc.session_state["auth_user"] is None
             assert any("reserved" in e.value.lower() for e in at_esc.error)
 
-            # Register paid workspace, invite user with parentheses in name, and suspend seat
+            # Register paid workspace (starts PENDING until Razorpay verification), then activate & test Admin tab
             at2 = AppTest.from_file(app_file, default_timeout=15).run()
+            at2.segmented_control(key="auth_screen_mode").set_value("Sign Up").run()
             at2.text_input(key="reg_org_name").set_value("Acme (India) NBFC")
             at2.text_input(key="reg_admin_name").set_value("Test Admin")
             at2.text_input(key="reg_admin_email").set_value("admin@acme.test")
+            at2.text_input(key="reg_admin_phone").set_value("9876543210")
             at2.text_input(key="reg_admin_pwd").set_value("password123")
-            at2.text_input(key="reg_pay_ref").set_value("UTR123456")
-            at2.number_input(key="reg_add_seats").set_value(2)
             at2.button(key="reg_submit_btn").click().run()
             assert not at2.exception
+            created_org = at2.session_state["auth_user"]["org_id"]
+            assert at2.session_state["auth_user"]["tier"] == "PENDING_TENANT"
 
+            # Activate workspace via verified Razorpay payment helper and invite user with parens
+            scp.activate_tenant_plan(created_org, "LITE", payment_id="pay_TEST_01")
             at2.radio(key="sidebar_nav_radio").set_value("06 Admin & Workspace Settings").run()
             assert not at2.exception
             inv_form = at2.form("invite_user_form")

@@ -42,20 +42,47 @@ from app.db_connector import (  # noqa: E402
     get_active_source,
     render_data_source_sidebar,
 )
+from app.pricing import (  # noqa: E402
+    GST_RATE_PCT,
+    PAID_PLAN_ORDER,
+    PLANS,
+    SAC_CODE,
+    calculate_gst_breakdown,
+    format_inr_exact,
+)
+from app.razorpay_client import (  # noqa: E402
+    create_payment_link,
+    fetch_payment_link_status,
+    get_razorpay_mode,
+    is_razorpay_configured,
+    verify_payment_link_signature,
+)
 from app.saas_control_plane import (  # noqa: E402
     ADDITIONAL_USER_FEE_INR,
     ADMIN_BASE_FEE_INR,
+    activate_tenant_plan,
     approve_payment_request,
     authenticate_tenant_user,
-    calculate_workspace_total_inr,
     create_tenant_workspace,
+    find_user_by_phone,
     get_tenant,
     invite_tenant_user,
+    link_telegram_chat_id,
     list_all_tenants_and_payments,
     request_additional_seats,
     resolve_google_oidc_user,
     toggle_tenant_user_status,
     update_workspace_branding,
+)
+from app.telegram_otp import (  # noqa: E402
+    create_otp_challenge,
+    get_bot_start_link,
+    get_telegram_config,
+    is_telegram_configured,
+    lookup_chat_id_from_bot_updates,
+    normalize_phone,
+    send_otp_via_telegram,
+    verify_otp_challenge,
 )
 
 load_dotenv()
@@ -67,6 +94,7 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+OVERVIEW_TAB = "00 What This App Does"
 BASE_TABS = [
     "01 Executive Portfolio",
     "02 Early Warning Workbench",
@@ -74,6 +102,7 @@ BASE_TABS = [
     "04 Data Quality & Governance",
     "05 Privacy, Legal & Data Rights",
 ]
+PRICING_TAB = "07 Pricing & Plans (GST)"
 ADMIN_TAB = "06 Admin & Workspace Settings"
 
 PD_BAND_ORDER = ["Low Risk", "Moderate Risk", "High Risk", "Critical Risk", "Not Scored"]
@@ -100,6 +129,32 @@ def _get_platform_owner_email() -> str:
     return os.getenv("PLATFORM_OWNER_EMAIL", "sudarsh06@gmail.com").strip().lower()
 
 
+def _get_platform_owner_phone() -> str:
+    raw = ""
+    try:
+        raw = str(st.secrets.get("PLATFORM_OWNER_PHONE", "")).strip()
+    except Exception:
+        raw = ""
+    if not raw:
+        raw = os.getenv("PLATFORM_OWNER_PHONE", "8860206506").strip()
+    try:
+        return normalize_phone(raw)
+    except ValueError:
+        return "8860206506"
+
+
+def _is_reserved_owner_identity(email: str = "", phone: str = "") -> bool:
+    if email and email.strip().lower() == _get_platform_owner_email():
+        return True
+    if phone:
+        try:
+            if normalize_phone(phone) == _get_platform_owner_phone():
+                return True
+        except ValueError:
+            pass
+    return False
+
+
 def _google_oidc_configured() -> bool:
     try:
         auth_sec = st.secrets.get("auth", {})
@@ -108,31 +163,45 @@ def _google_oidc_configured() -> bool:
         return False
 
 
-def _build_platform_owner_session(email: str, name: str, provider: str) -> dict:
-    """Grants full Paid Tenant + Platform Owner Super Admin privileges to PLATFORM_OWNER_EMAIL."""
+def _build_platform_owner_session(email: str, name: str, provider: str, phone: str = "") -> dict:
+    """Grants full FREE unlimited Paid Tenant + Platform Owner Super Admin privileges."""
     return {
         "tier": "PAID_TENANT",
         "org_id": "ORG_PLATFORM_OWNER",
         "org_name": "CR-EWIS Platform Governance",
         "desk_title": "CR-EWIS Risk & Early Warning Command Center",
         "workspace_status": "ACTIVE",
+        "plan_code": "PRO",
+        "plan_name": "Platform Owner (Free Unlimited)",
+        "plan_expires_at": "LIFETIME",
         "user_id": "USR_PLATFORM_OWNER",
         "name": name.strip() or "Sudarsh Daidipya",
-        "email": email.strip().lower(),
+        "email": (email.strip().lower() or _get_platform_owner_email()),
+        "phone": phone or _get_platform_owner_phone(),
         "role": "Platform Owner",
         "auth_provider": provider,
     }
 
 
-def _authenticate_super_admin_secret(email: str, password: str) -> dict | None:
-    """Fallback check against [super_admin] in st.secrets if OIDC session resets."""
+def _authenticate_super_admin_secret(identifier: str, password: str) -> dict | None:
+    """Fallback check against [super_admin] in st.secrets using email OR mobile number."""
     try:
         sa = st.secrets.get("super_admin", {})
-        sa_email = str(sa.get("email", "")).strip().lower()
+        sa_email = str(sa.get("email", _get_platform_owner_email())).strip().lower()
+        sa_phone = str(sa.get("phone", _get_platform_owner_phone())).strip()
         sa_pwd = str(sa.get("password", ""))
         sa_name = str(sa.get("name", "Sudarsh Daidipya")).strip()
-        if sa_email and sa_pwd and email.strip().lower() == sa_email and password == sa_pwd:
-            return _build_platform_owner_session(sa_email, sa_name, "Super Admin Secret")
+        if not sa_pwd or password != sa_pwd:
+            return None
+        ident = identifier.strip()
+        if ident.lower() == sa_email:
+            return _build_platform_owner_session(sa_email, sa_name, "Super Admin Secret", sa_phone)
+        if "@" not in ident:
+            try:
+                if normalize_phone(ident) == normalize_phone(sa_phone):
+                    return _build_platform_owner_session(sa_email, sa_name, "Super Admin Secret", normalize_phone(sa_phone))
+            except ValueError:
+                pass
     except Exception:
         pass
     return None
@@ -166,6 +235,12 @@ def _purge_session_tenant_state() -> None:
         "sidebar_nav_radio",
         "ews_loan_360_sel",
         "pd_loan_360_sel",
+        "active_razorpay_link",
+        "razorpay_init_error",
+        "login_otp_challenge",
+        "signup_otp_challenge",
+        "signup_tg_verified",
+        "signup_tg_chat_id",
     )
     for key in keys_to_remove:
         st.session_state.pop(key, None)
@@ -1396,7 +1471,7 @@ compact_cards = st.session_state.get("compact_density_toggle", False)
 apply_glass_theme(dark_glass, compact_cards, is_logged_in=is_logged_in)
 
 # ---------------------------------------------------------------------------
-# Dynamic Tenant-Branded Hero Header
+# Dynamic Tenant-Branded Hero Header (+ Corner Demo Button on Public Screen)
 # ---------------------------------------------------------------------------
 active_source = get_active_source() if is_logged_in else "SYNTHETIC_DEMO"
 if is_logged_in:
@@ -1411,74 +1486,28 @@ hero_title = (
 )
 tier_label = st.session_state.auth_user.get("tier", "UNAUTHENTICATED") if is_logged_in else "PUBLIC PORTAL"
 
-st.markdown(
-    f"""
-    <div class="glass-hero">
-        <div class="glass-hero-title">{html.escape(hero_title)}</div>
-        <div class="glass-hero-sub">Multi-Tenant NBFC Portfolio Telemetry • RBI SMA-Aligned EWS • 30-Day Forward PD • Tier: <strong>{html.escape(tier_label)}</strong> • Source: <strong>{active_source}</strong></div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-# ---------------------------------------------------------------------------
-# Multi-Tenant SaaS Login, Free Demo & Paid Workspace Creation Screen
-# ---------------------------------------------------------------------------
 if not is_logged_in:
-    left_col, right_col = st.columns([1.15, 1.25], gap="large")
-
-    with left_col:
+    h_col, d_col = st.columns([4.3, 1.0], vertical_alignment="center")
+    with h_col:
         st.markdown(
             f"""
-            <div class="brand-showcase" role="region" aria-label="CR-EWIS SaaS Tiers and Governance">
-                <div class="brand-pill">🛡️ Multi-Tenant NBFC Risk SaaS • v1.2</div>
-                <div class="brand-headline">Early Warning Intelligence &amp; Forward PD Telemetry</div>
-                <div class="brand-lead">
-                    Isolated tenant workspaces for credit teams, risk managers, and compliance auditors—with zero server disk persistence and pure-Python BYODB connectors.
-                </div>
-                <div class="pricing-card">
-                    <div style="font-weight:700; color:#60A5FA; margin-bottom:4px;">Tier 1 — Free Testing / Demo Mode (₹0)</div>
-                    <div>• Instant entry with built-in Synthetic NBFC Portfolio (150 loans)</div>
-                    <div>• Full EWS-001..008 Triage, PD Scoring &amp; Macro Stress Simulator</div>
-                    <div style="opacity:0.8; font-size:0.78rem; margin-top:4px;">External DBs, CSV/Excel uploads &amp; team seats locked.</div>
-                </div>
-                <div class="pricing-card pricing-card-paid">
-                    <div style="font-weight:700; color:#34D399; margin-bottom:4px;">Tier 2 — Dedicated Personal Workspace (₹{ADMIN_BASE_FEE_INR} Base + ₹{ADDITIONAL_USER_FEE_INR}/User)</div>
-                    <div>• <strong>₹{ADMIN_BASE_FEE_INR}</strong> one-time Admin Workspace creation (includes 1 Workspace Admin seat)</div>
-                    <div>• <strong>₹{ADDITIONAL_USER_FEE_INR}</strong> per additional seat (<em>Analyst</em>, <em>Manager</em>, or <em>Auditor</em>)</div>
-                    <div>• Unlocks Custom Workspace Branding &amp; BYODB (CSV/Excel, PostgreSQL, Oracle Thin, MS SQL Server)</div>
-                </div>
+            <div class="glass-hero">
+                <div class="glass-hero-title">{html.escape(hero_title)}</div>
+                <div class="glass-hero-sub">Multi-Tenant NBFC Portfolio Telemetry • RBI SMA-Aligned EWS • 30-Day Forward PD • Tier: <strong>{html.escape(tier_label)}</strong></div>
             </div>
             """,
             unsafe_allow_html=True,
         )
-
-    with right_col:
-        st.markdown(
-            """
-            <div class="auth-panel-header" role="region" aria-label="Workspace Authentication">
-                <div class="auth-panel-title">🔐 Sign In or Launch Workspace</div>
-                <div class="auth-panel-sub">
-                    Zero hardcoded accounts. Enter <strong>Free Demo Mode</strong> instantly, sign in with Google / Workspace credentials, or provision a new Paid Tenant Workspace.
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-        # Tier 1 Instant Free Demo Entry (Shortened label to prevent truncation)
-        if st.button(
-            "⚡ Enter Free Synthetic Demo Mode",
-            type="primary",
-            width="stretch",
-            key="enter_free_demo_btn",
-        ):
+    with d_col:
+        if st.button("🚀 Try Demo", width="stretch", key="enter_free_demo_btn", help="Open Free Demo with App Overview & Pricing"):
             st.session_state.auth_user = {
                 "tier": "FREE_DEMO",
                 "org_id": f"DEMO_{secrets.token_hex(3).upper()}",
                 "org_name": "Free Synthetic Demo Sandbox",
                 "desk_title": "CR-EWIS Free Synthetic Demo Sandbox",
                 "workspace_status": "FREE_DEMO",
+                "plan_code": "FREE_DEMO",
+                "plan_name": "Free Demo",
                 "user_id": f"GUEST_{secrets.token_hex(3).upper()}",
                 "name": "Guest Evaluator",
                 "email": "guest@free-demo.local",
@@ -1487,88 +1516,342 @@ if not is_logged_in:
             }
             st.session_state.adult_21_verified = True
             st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"
+            st.session_state["active_tab"] = OVERVIEW_TAB
+            st.session_state["_pending_nav_tab"] = OVERVIEW_TAB
             st.session_state["scroll_to_top"] = True
             st.rerun()
+else:
+    st.markdown(
+        f"""
+        <div class="glass-hero">
+            <div class="glass-hero-title">{html.escape(hero_title)}</div>
+            <div class="glass-hero-sub">Multi-Tenant NBFC Portfolio Telemetry • RBI SMA-Aligned EWS • 30-Day Forward PD • Tier: <strong>{html.escape(tier_label)}</strong> • Source: <strong>{active_source}</strong></div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-        # Google Sign-In (OIDC) — Clean UI without exposing internal config paths
-        if _google_oidc_configured():
-            if st.button("🌐 Continue with Google Sign-In", width="stretch", key="google_oidc_btn"):
-                st.login("google")
+# Handle Razorpay callback query parameters automatically
+_qp = st.query_params
+if "razorpay_payment_link_id" in _qp and "razorpay_payment_id" in _qp:
+    _pl_id = str(_qp.get("razorpay_payment_link_id", ""))
+    _ref_id = str(_qp.get("razorpay_payment_link_reference_id", ""))
+    _pl_stat = str(_qp.get("razorpay_payment_link_status", ""))
+    _pay_id = str(_qp.get("razorpay_payment_id", ""))
+    _sig = str(_qp.get("razorpay_signature", ""))
+    if _pl_stat.lower() == "paid" and verify_payment_link_signature(_pl_id, _ref_id, _pl_stat, _pay_id, _sig):
+        try:
+            _live_info = fetch_payment_link_status(_pl_id)
+            _notes = _live_info.get("notes") or {}
+            _cb_org = str(_notes.get("org_id", "")).strip()
+            _cb_plan = str(_notes.get("plan_code", "")).strip().upper()
+            if _live_info.get("status") == "paid" and _cb_org and _cb_plan in PLANS:
+                _act_t = activate_tenant_plan(_cb_org, _cb_plan, _pay_id, _pl_id)
+                st.success(f"Payment verified via Razorpay (`{_pay_id}`)! Workspace `{_act_t['org_name']}` upgraded to **{PLANS[_cb_plan].name}**.")
+                if st.session_state.get("auth_user") and st.session_state.auth_user.get("org_id") == _cb_org:
+                    st.session_state.auth_user["tier"] = "PAID_TENANT"
+                    st.session_state.auth_user["workspace_status"] = "ACTIVE"
+                    st.session_state.auth_user["plan_code"] = _cb_plan
+                    st.session_state.auth_user["plan_name"] = PLANS[_cb_plan].name
+                st.query_params.clear()
+        except Exception as _rp_exc:
+            st.error(f"Payment verification warning: {_rp_exc}")
 
-        auth_mode = st.tabs(["Workspace Sign In", f"Create Paid Workspace (₹{ADMIN_BASE_FEE_INR} + ₹{ADDITIONAL_USER_FEE_INR}/User)"])
+# ---------------------------------------------------------------------------
+# Separated Login & Sign Up Portal (Demo tucked in Top-Right Corner)
+# ---------------------------------------------------------------------------
+if not is_logged_in:
+    if "auth_screen_mode" not in st.session_state:
+        st.session_state["auth_screen_mode"] = "Login"
 
-        # Tab A: Standard Email/Password Sign In (Strictly Empty Inputs + [super_admin] fallback)
-        with auth_mode[0]:
-            login_email = st.text_input("Work Email", value="", placeholder="Enter your registered workspace email", key="saas_login_email")
-            login_pwd = st.text_input("Password", value="", type="password", placeholder="Enter your workspace password", key="saas_login_pwd")
+    # Optional pre-selected plan from Demo Pricing page
+    if "selected_signup_plan" not in st.session_state:
+        st.session_state["selected_signup_plan"] = "LITE"
 
-            age_ack_login = st.checkbox(
-                "Confirm Authorised Adult Operator (21+): I verify I am 21+ and accept Terms & Conditions.",
-                value=False,
-                key="saas_login_21_chk",
+    sw_left, sw_mid, sw_right = st.columns([1.2, 2.0, 1.2])
+    with sw_mid:
+        st.segmented_control(
+            "Authentication Mode",
+            ["Login", "Sign Up"],
+            key="auth_screen_mode",
+            label_visibility="collapsed",
+            width="stretch",
+        )
+
+    auth_view = st.session_state.get("auth_screen_mode") or "Login"
+
+    left_col, right_col = st.columns([1.05, 1.35], gap="large")
+    with left_col:
+        _lite_b = calculate_gst_breakdown("LITE")
+        _test_b = calculate_gst_breakdown("TEST")
+        _pro_b = calculate_gst_breakdown("PRO")
+        st.markdown(
+            f"""
+            <div class="brand-showcase" role="region" aria-label="CR-EWIS SaaS Tiers and Governance">
+                <div class="brand-pill">🛡️ Multi-Tenant NBFC Risk SaaS • v1.2</div>
+                <div class="brand-headline">Early Warning Intelligence &amp; Forward PD Telemetry</div>
+                <div class="brand-lead">
+                    Isolated tenant workspaces for banks, NBFCs, and risk teams — powered by RBI SMA-aligned EWS rules, 30-day forward PD scoring, Razorpay billing, and Telegram OTP security.
+                </div>
+                <div class="pricing-card">
+                    <div style="font-weight:700; color:#2563EB; margin-bottom:4px;">🧪 Test Mode — {format_inr_exact(_test_b['base_inr'])} + {GST_RATE_PCT:g}% GST ({format_inr_exact(_test_b['total_inr'])})</div>
+                    <div>• 7-day full workspace trial with CSV/Excel &amp; PDF exports</div>
+                </div>
+                <div class="pricing-card pricing-card-paid">
+                    <div style="font-weight:700; color:#059669; margin-bottom:4px;">⚡ Lite Plan — {format_inr_exact(_lite_b['base_inr'])}/mo + {GST_RATE_PCT:g}% GST ({format_inr_exact(_lite_b['total_inr'])}/mo)</div>
+                    <div>• 3 team seats, PostgreSQL BYODB, EWS-001..008 &amp; PD scoring</div>
+                </div>
+                <div class="pricing-card">
+                    <div style="font-weight:700; color:#7C3AED; margin-bottom:4px;">🏢 Pro Plan — {format_inr_exact(_pro_b['base_inr'])}/mo + {GST_RATE_PCT:g}% GST ({format_inr_exact(_pro_b['total_inr'])}/mo)</div>
+                    <div>• 11 seats, PostgreSQL + Oracle Thin + MS SQL Server BYODB &amp; Branding</div>
+                </div>
+                <div style="font-size:0.80rem; opacity:0.82; margin-top:8px;">
+                    💡 Want to explore first? Click <strong>🚀 Try Demo</strong> in the top-right corner for the App Overview, Live Sandbox &amp; Pricing pages.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    with right_col:
+        if auth_view == "Login":
+            st.markdown(
+                """
+                <div class="auth-panel-header" role="region" aria-label="Workspace Login">
+                    <div class="auth-panel-title">🔐 Login to Your CR-EWIS Workspace</div>
+                    <div class="auth-panel-sub">
+                        Sign in using <strong>Email / Mobile + Password</strong>, <strong>Telegram OTP</strong>, or <strong>Google Sign-In</strong>.
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
             )
 
-            if st.button("Sign In to Dedicated Workspace", width="stretch", key="saas_login_submit"):
-                if not age_ack_login:
-                    st.error("Access restricted: Please confirm 21+ Authorised Operator status.")
+            if _google_oidc_configured():
+                if st.button("🌐 Continue with Google Sign-In", width="stretch", key="google_oidc_btn"):
+                    st.login("google")
+
+            login_tabs = st.tabs(["Email / Mobile + Password", "Telegram OTP Login"])
+
+            with login_tabs[0]:
+                login_email = st.text_input(
+                    "Work Email or 10-digit Mobile Number",
+                    value="",
+                    placeholder="e.g., admin@company.com or 9876543210",
+                    key="saas_login_email",
+                )
+                login_pwd = st.text_input(
+                    "Password",
+                    value="",
+                    type="password",
+                    placeholder="Enter your workspace password",
+                    key="saas_login_pwd",
+                )
+                age_ack_login = st.checkbox(
+                    "Confirm Authorised Adult Operator (21+): I verify I am 21+ and accept Terms & Conditions.",
+                    value=False,
+                    key="saas_login_21_chk",
+                )
+                if st.button("Sign In to Dedicated Workspace", type="primary", width="stretch", key="saas_login_submit"):
+                    if not age_ack_login:
+                        st.error("Access restricted: Please confirm 21+ Authorised Operator status.")
+                    else:
+                        try:
+                            user_payload = _authenticate_super_admin_secret(login_email, login_pwd)
+                            if user_payload is None:
+                                user_payload = authenticate_tenant_user(login_email, login_pwd)
+                            if user_payload is None:
+                                st.error("Invalid credentials, or account not yet registered.")
+                            else:
+                                st.session_state.auth_user = user_payload
+                                st.session_state.adult_21_verified = True
+                                st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"
+                                st.session_state["active_tab"] = OVERVIEW_TAB
+                                st.session_state["_pending_nav_tab"] = OVERVIEW_TAB
+                                st.session_state["scroll_to_top"] = True
+                                st.rerun()
+                        except ValueError as err:
+                            st.error(str(err))
+
+            with login_tabs[1]:
+                tg_cfg = get_telegram_config()
+                otp_phone_in = st.text_input(
+                    "Registered 10-digit Mobile Number",
+                    value="",
+                    placeholder="e.g., 9876543210",
+                    key="login_tg_phone",
+                )
+                if not is_telegram_configured():
+                    st.warning("Telegram OTP Bot is not configured yet. Add `[telegram] bot_token`, `bot_username`, and optional `owner_chat_id` in `.streamlit/secrets.toml`.")
+                else:
+                    if tg_cfg["bot_username"]:
+                        try:
+                            _clean_p = normalize_phone(otp_phone_in) if otp_phone_in.strip() else ""
+                            if _clean_p:
+                                st.caption(f"First time? Open [Telegram OTP Bot]({get_bot_start_link(_clean_p)}) and tap **Start** to link your phone.")
+                        except ValueError:
+                            pass
+
+                    if st.button("Send OTP on Telegram", width="stretch", key="login_tg_send_btn"):
+                        try:
+                            norm_p = normalize_phone(otp_phone_in)
+                            is_owner_phone = (norm_p == _get_platform_owner_phone())
+                            target_user = None if is_owner_phone else find_user_by_phone(norm_p)
+                            if not is_owner_phone and target_user is None:
+                                st.error("No workspace user found with this mobile number. Please Sign Up first.")
+                            else:
+                                chat_id = tg_cfg["owner_chat_id"] if is_owner_phone else target_user.get("telegram_chat_id", "")
+                                if not chat_id:
+                                    chat_id = lookup_chat_id_from_bot_updates(norm_p) or ""
+                                    if chat_id and not is_owner_phone:
+                                        link_telegram_chat_id(norm_p, chat_id)
+                                if not chat_id:
+                                    link_url = get_bot_start_link(norm_p)
+                                    st.error(
+                                        f"Telegram chat not linked yet for `{norm_p}`. Open [Start Bot]({link_url}) (or send your phone number / share contact to `@{tg_cfg['bot_username']}`), then click **Send OTP on Telegram** again."
+                                    )
+                                else:
+                                    otp_code, ch = create_otp_challenge(
+                                        phone=norm_p,
+                                        chat_id=chat_id,
+                                        purpose="Login",
+                                        existing=st.session_state.get("login_otp_challenge"),
+                                    )
+                                    send_otp_via_telegram(chat_id, otp_code, purpose="Login")
+                                    st.session_state["login_otp_challenge"] = ch
+                                    st.success("6-digit OTP sent to your Telegram app! Valid for 5 minutes.")
+                        except Exception as err:
+                            st.error(str(err))
+
+                    otp_code_in = st.text_input("Enter 6-digit Telegram OTP", value="", max_chars=6, key="login_tg_otp_in")
+                    age_ack_otp = st.checkbox(
+                        "I verify I am 21+ and accept CR-EWIS Terms & Conditions.",
+                        value=False,
+                        key="login_tg_21_chk",
+                    )
+                    if st.button("Verify OTP & Login", type="primary", width="stretch", key="login_tg_verify_btn"):
+                        if not age_ack_otp:
+                            st.error("Please confirm 21+ Authorised Operator status.")
+                        else:
+                            ch = st.session_state.get("login_otp_challenge")
+                            ok, msg = verify_otp_challenge(ch, otp_code_in)
+                            if not ok:
+                                st.error(msg)
+                            else:
+                                norm_p = ch["phone"]
+                                if norm_p == _get_platform_owner_phone():
+                                    user_payload = _build_platform_owner_session(
+                                        _get_platform_owner_email(), "Sudarsh Daidipya", "Telegram OTP", norm_p
+                                    )
+                                else:
+                                    user_payload = find_user_by_phone(norm_p)
+                                if not user_payload:
+                                    st.error("Account could not be loaded.")
+                                else:
+                                    st.session_state.pop("login_otp_challenge", None)
+                                    st.session_state.auth_user = user_payload
+                                    st.session_state.adult_21_verified = True
+                                    st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"
+                                    st.session_state["active_tab"] = OVERVIEW_TAB
+                                    st.session_state["_pending_nav_tab"] = OVERVIEW_TAB
+                                    st.session_state["scroll_to_top"] = True
+                                    st.rerun()
+
+        else:
+            # Dedicated Sign Up & Razorpay Checkout Screen
+            st.markdown(
+                """
+                <div class="auth-panel-header" role="region" aria-label="Create Account and Choose Plan">
+                    <div class="auth-panel-title">✨ Create Account &amp; Activate Workspace</div>
+                    <div class="auth-panel-sub">
+                        Verify your mobile via <strong>Telegram OTP</strong>, select your plan (<strong>Test ₹50+GST</strong>, <strong>Lite ₹500/mo+GST</strong>, or <strong>Pro</strong>), and pay securely via <strong>Razorpay</strong>.
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            default_plan = st.session_state.get("selected_signup_plan", "LITE")
+            if default_plan not in PAID_PLAN_ORDER:
+                default_plan = "LITE"
+            sel_plan = st.selectbox(
+                "Select Subscription Plan",
+                options=PAID_PLAN_ORDER,
+                index=PAID_PLAN_ORDER.index(default_plan),
+                format_func=lambda c: f"{PLANS[c].name} — {format_inr_exact(PLANS[c].base_price_inr)} + {GST_RATE_PCT:g}% GST = {format_inr_exact(calculate_gst_breakdown(c)['total_inr'])} ({PLANS[c].billing_cycle})",
+                key="reg_plan_code",
+            )
+            bill = calculate_gst_breakdown(sel_plan)
+            st.info(
+                f"**GST Invoice Preview (SAC {SAC_CODE}):** Base `{format_inr_exact(bill['base_inr'])}` + "
+                f"CGST (9%) `{format_inr_exact(bill['cgst_inr'])}` + SGST (9%) `{format_inr_exact(bill['sgst_inr'])}` "
+                f"= **Total Payable: {format_inr_exact(bill['total_inr'])}**"
+            )
+
+            new_org = st.text_input("Organization / NBFC Name", value="", placeholder="e.g., Apex Finserve Ltd.", key="reg_org_name")
+            new_admin_name = st.text_input("Full Name", value="", placeholder="Enter your full name", key="reg_admin_name")
+            c_em, c_ph = st.columns(2)
+            new_admin_email = c_em.text_input("Work Email", value="", placeholder="admin@yourcompany.com", key="reg_admin_email")
+            new_admin_phone = c_ph.text_input("Mobile Number (Telegram OTP)", value="", placeholder="10-digit Indian mobile", key="reg_admin_phone")
+            new_admin_pwd = st.text_input("Create Password (min 8 chars)", value="", type="password", placeholder="••••••••", key="reg_admin_pwd")
+
+            # Telegram OTP verification step for Sign Up
+            tg_verified = bool(st.session_state.get("signup_tg_verified", False))
+            with st.expander(f"📲 Telegram OTP Verification {'(✅ Verified)' if tg_verified else '(Recommended / Required when Bot is live)'}", expanded=not tg_verified):
+                tg_cfg = get_telegram_config()
+                if not is_telegram_configured():
+                    st.caption("Telegram Bot is not configured yet in `secrets.toml`. You can configure `[telegram]` later to enforce live OTP delivery.")
                 else:
                     try:
-                        user_payload = _authenticate_super_admin_secret(login_email, login_pwd)
-                        if user_payload is None:
-                            user_payload = authenticate_tenant_user(login_email, login_pwd)
-                        if user_payload is None:
-                            st.error("Invalid email or password, or workspace not yet registered.")
+                        _sp = normalize_phone(new_admin_phone) if new_admin_phone.strip() else ""
+                        if _sp and tg_cfg["bot_username"]:
+                            st.markdown(f"1. Tap **[Open Telegram Bot & Link Number]({get_bot_start_link(_sp)})** and press **Start** (or share contact).")
+                    except ValueError:
+                        st.caption("Enter a valid 10-digit mobile number above to get your Telegram link.")
+                    if st.button("2. Send OTP on Telegram", width="stretch", key="signup_tg_send_btn"):
+                        try:
+                            norm_sp = normalize_phone(new_admin_phone)
+                            if _is_reserved_owner_identity(phone=norm_sp):
+                                st.error("This mobile number is reserved for the Platform Owner account.")
+                            else:
+                                chat_id = lookup_chat_id_from_bot_updates(norm_sp)
+                                if not chat_id:
+                                    st.error(f"Phone `{norm_sp}` not yet linked on `@{tg_cfg['bot_username']}`. Tap the bot link above and press Start first.")
+                                else:
+                                    otp_code, ch = create_otp_challenge(
+                                        phone=norm_sp,
+                                        chat_id=chat_id,
+                                        purpose="Sign Up",
+                                        existing=st.session_state.get("signup_otp_challenge"),
+                                    )
+                                    send_otp_via_telegram(chat_id, otp_code, purpose="Sign Up")
+                                    st.session_state["signup_otp_challenge"] = ch
+                                    st.session_state["signup_tg_chat_id"] = chat_id
+                                    st.success("OTP sent on Telegram! Valid for 5 minutes.")
+                        except Exception as err:
+                            st.error(str(err))
+                    s_otp_in = st.text_input("3. Enter 6-digit OTP from Telegram", value="", max_chars=6, key="signup_tg_otp_in")
+                    if st.button("Verify Telegram OTP", width="stretch", key="signup_tg_verify_btn"):
+                        ok, msg = verify_otp_challenge(st.session_state.get("signup_otp_challenge"), s_otp_in)
+                        if ok:
+                            st.session_state["signup_tg_verified"] = True
+                            st.success(msg)
                         else:
-                            if user_payload.get("email", "").lower() == _get_platform_owner_email():
-                                user_payload = _build_platform_owner_session(
-                                    user_payload["email"],
-                                    user_payload["name"],
-                                    user_payload.get("auth_provider", "Email/Password"),
-                                )
-                            st.session_state.auth_user = user_payload
-                            st.session_state.adult_21_verified = True
-                            st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"
-                            st.session_state["scroll_to_top"] = True
-                            st.rerun()
-                    except ValueError as err:
-                        st.error(str(err))
+                            st.error(msg)
 
-        # Tab B: Paid Tenant Workspace Creation & Billing Calculator
-        with auth_mode[1]:
-            new_org = st.text_input("Organization / NBFC Name", value="", placeholder="e.g., Apex Finserve Ltd.", key="reg_org_name")
-            new_admin_name = st.text_input("Workspace Admin Full Name", value="", placeholder="Enter Admin name", key="reg_admin_name")
-            new_admin_email = st.text_input("Workspace Admin Email", value="", placeholder="admin@yourcompany.com", key="reg_admin_email")
-            new_admin_pwd = st.text_input("Create Admin Password (min 8 chars)", value="", type="password", placeholder="••••••••", key="reg_admin_pwd")
-
-            add_seats_n = st.number_input(
-                f"Additional Team User Seats (₹{ADDITIONAL_USER_FEE_INR} per seat)",
-                min_value=0,
-                max_value=100,
-                value=0,
-                step=1,
-                key="reg_add_seats",
-            )
-            total_payable = calculate_workspace_total_inr(int(add_seats_n))
-            st.info(
-                f"**Transparent Fee Breakdown:** ₹{ADMIN_BASE_FEE_INR} (Admin Workspace + 1 Admin Seat) + "
-                f"({int(add_seats_n)} × ₹{ADDITIONAL_USER_FEE_INR} Additional Seats) = **₹{total_payable:,} Total**"
-            )
-
-            upi_ref = st.text_input(
-                "UPI / Bank Transfer Reference ID",
-                value="",
-                placeholder="Enter UPI UTR / Transaction Reference after payment",
-                key="reg_pay_ref",
-            )
-            instant_activate_demo = st.checkbox(
-                "Auto-Activate immediately for self-service evaluation (bypass Platform Owner queue)",
+            age_ack_reg = st.checkbox(
+                "Confirm Authorised Adult Operator (21+) & accept Terms, Refund Policy, and GST billing.",
                 value=True,
-                key="reg_auto_activate",
+                key="reg_21_chk",
             )
 
-            if st.button(f"Submit & Provision Workspace (₹{total_payable:,})", type="primary", width="stretch", key="reg_submit_btn"):
-                if new_admin_email.strip().lower() == _get_platform_owner_email():
-                    st.error("This email is reserved for the Platform Owner account. Use Google Sign-In or Super Admin credentials.")
+            if st.button(f"Create Account & Pay {format_inr_exact(bill['total_inr'])} via Razorpay", type="primary", width="stretch", key="reg_submit_btn"):
+                if not age_ack_reg:
+                    st.error("Please confirm 21+ Authorised Operator status.")
+                elif _is_reserved_owner_identity(email=new_admin_email, phone=new_admin_phone):
+                    st.error("This email or mobile number is reserved for the Platform Owner account. Please use the Login tab.")
+                elif is_telegram_configured() and not st.session_state.get("signup_tg_verified", False):
+                    st.error("Please complete Telegram OTP verification before creating your account.")
                 else:
                     try:
                         org_id, tenant_rec = create_tenant_workspace(
@@ -1576,24 +1859,52 @@ if not is_logged_in:
                             admin_name=new_admin_name,
                             admin_email=new_admin_email,
                             admin_password=new_admin_pwd,
-                            additional_seats=int(add_seats_n),
-                            payment_ref=upi_ref,
-                            auto_activate=instant_activate_demo,
+                            additional_seats=0,
+                            payment_ref="",
+                            auto_activate=False,
+                            phone=new_admin_phone,
+                            telegram_chat_id=str(st.session_state.get("signup_tg_chat_id", "")),
+                            plan_code=sel_plan,
                         )
                         st.session_state.auth_user = {
-                            "tier": "PAID_TENANT" if tenant_rec["status"] == "ACTIVE" else "PENDING_TENANT",
+                            "tier": "PENDING_TENANT",
                             "org_id": org_id,
                             "org_name": tenant_rec["org_name"],
                             "desk_title": tenant_rec["desk_title"],
                             "workspace_status": tenant_rec["status"],
+                            "plan_code": sel_plan,
+                            "plan_name": PLANS[sel_plan].name,
                             "user_id": tenant_rec["users"][0]["user_id"],
                             "name": tenant_rec["admin_name"],
                             "email": tenant_rec["admin_email"],
+                            "phone": tenant_rec.get("admin_phone", ""),
                             "role": "Workspace Admin",
                             "auth_provider": "Email/Password",
                         }
                         st.session_state.adult_21_verified = True
                         st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"
+                        if is_razorpay_configured():
+                            try:
+                                cb_url = ""
+                                try:
+                                    r_uri = str(st.secrets.get("auth", {}).get("redirect_uri", ""))
+                                    if r_uri.startswith("https://"):
+                                        cb_url = r_uri.rsplit("/", 1)[0]
+                                except Exception:
+                                    pass
+                                pl_data = create_payment_link(
+                                    plan_code=sel_plan,
+                                    org_id=org_id,
+                                    customer_name=tenant_rec["admin_name"],
+                                    customer_email=tenant_rec["admin_email"],
+                                    customer_phone=tenant_rec.get("admin_phone", ""),
+                                    callback_url=cb_url,
+                                )
+                                st.session_state["active_razorpay_link"] = pl_data
+                            except Exception as rp_err:
+                                st.session_state["razorpay_init_error"] = str(rp_err)
+                        st.session_state["active_tab"] = PRICING_TAB
+                        st.session_state["_pending_nav_tab"] = PRICING_TAB
                         st.session_state["scroll_to_top"] = True
                         st.rerun()
                     except ValueError as err:
@@ -1603,9 +1914,9 @@ if not is_logged_in:
             st.markdown(
                 """
                 <div class="terms-preview-box" role="region" aria-label="Terms and Conditions Preview">
-                    <strong>CR-EWIS SaaS Terms, Pricing &amp; Disclaimers:</strong>
+                    <strong>CR-EWIS SaaS Terms, GST Pricing &amp; Disclaimers:</strong>
                     <ul>
-                        <li><strong>Two-Tier Access:</strong> Free Synthetic Demo Mode is ₹0. Dedicated Paid Workspaces cost <strong>₹200</strong> one-time Admin creation (includes 1 Admin seat) + <strong>₹100</strong> per additional user seat.</li>
+                        <li><strong>Subscription Plans (+18% GST, SAC 998314):</strong> Free Demo is ₹0. <strong>Test Mode:</strong> ₹50 + GST (₹59, 7 days). <strong>Lite Plan:</strong> ₹500/month + GST (₹590/month). <strong>Pro Plan:</strong> ₹1,499/month + GST (₹1,769/month).</li>
                         <li><strong>Decision-Support Only:</strong> All Early Warning Signals (<code>EWS-001</code> to <code>EWS-008</code>) and 30-Day Forward PD scores require mandatory human analyst review.</li>
                         <li><strong>Zero Disk Persistence:</strong> Uploaded files and BYODB credentials stay strictly in volatile session RAM per isolated <code>org_id</code>.</li>
                     </ul>
@@ -1631,9 +1942,12 @@ if tenant_obj is not None:
     current_user["tier"] = "PAID_TENANT" if tenant_obj.get("status") == "ACTIVE" else "PENDING_TENANT"
 
 is_platform_owner = (
-    current_user.get("email", "").lower() == _get_platform_owner_email()
+    (
+        current_user.get("email", "").lower() == _get_platform_owner_email()
+        or current_user.get("phone", "") == _get_platform_owner_phone()
+    )
     and current_user.get("role") == "Platform Owner"
-    and current_user.get("auth_provider") in ("Google Sign-In", "Super Admin Secret")
+    and current_user.get("auth_provider") in ("Google Sign-In", "Super Admin Secret", "Telegram OTP")
 )
 is_paid_tenant = (current_user.get("tier") == "PAID_TENANT") or is_platform_owner
 user_role = "Platform Owner" if is_platform_owner else current_user.get("role", "Demo Evaluator")
@@ -1642,9 +1956,9 @@ is_workspace_admin = (user_role == "Workspace Admin" and tenant_obj is not None)
 can_edit_alerts = user_role in ("Platform Owner", "Workspace Admin", "Manager", "Analyst", "Demo Evaluator")
 can_approve_high = user_role in ("Platform Owner", "Workspace Admin", "Manager")
 
-available_tabs = list(BASE_TABS)
+available_tabs = [OVERVIEW_TAB, *BASE_TABS, PRICING_TAB]
 if is_workspace_admin:
-    available_tabs.append(ADMIN_TAB)
+    available_tabs.insert(-1, ADMIN_TAB)
 if st.session_state.get("active_tab") not in available_tabs:
     st.session_state["active_tab"] = available_tabs[0]
 
@@ -1805,9 +2119,117 @@ latest_kpi = kpi_df[kpi_df["snapshot_date"] == latest_date]
 chart_template = "plotly_dark" if dark_glass else "plotly_white"
 
 # ===========================================================================
+# PAGE 00: WHAT THIS APP DOES (PRODUCT OVERVIEW)
+# ===========================================================================
+if page == OVERVIEW_TAB:
+    st.subheader("What CR-EWIS Does — Credit Risk & Early Warning Overview")
+    st.markdown(
+        """
+        <div class="glass-section">
+            <strong>CR-EWIS (Credit Risk, Loan Portfolio &amp; Early Warning Intelligence System)</strong> helps Indian Banks, NBFCs, Digital Lenders, and Risk Analysts monitor loan portfolios in real time, catch repayment stress <em>before</em> accounts turn NPA, estimate 30-day forward default risk, and export audit-ready executive briefings — with <strong>zero client data stored on server disk</strong>.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    ov1, ov2, ov3 = st.columns(3)
+    with ov1:
+        st.markdown(
+            """
+            <div class="kpi-card" style="height:auto; min-height:155px;">
+                <div class="kpi-label">1. Portfolio &amp; Delinquency</div>
+                <div style="font-size:0.92rem; line-height:1.5; margin-top:6px;">
+                    Track Outstanding Principal (POS), Overdue Amount, <strong>PAR 30+</strong>, <strong>PAR 90+ NPA</strong>, Expected Loss (EL), and RBI SMA-0 / SMA-1 / SMA-2 / NPA buckets sliced by region &amp; product.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with ov2:
+        st.markdown(
+            """
+            <div class="kpi-card kpi-card-warn" style="height:auto; min-height:155px;">
+                <div class="kpi-label">2. Early Warning Rules (EWS)</div>
+                <div style="font-size:0.92rem; line-height:1.5; margin-top:6px;">
+                    Automated <code>EWS-001</code> to <code>EWS-008</code> alerts detect EMI bounces, rapid DPD jumps, bureau score drops, concentration risk &amp; DQ anomalies — with analyst dispositions &amp; audit trail.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with ov3:
+        st.markdown(
+            """
+            <div class="kpi-card kpi-card-danger" style="height:auto; min-height:155px;">
+                <div class="kpi-label">3. Forward PD &amp; Stress Test</div>
+                <div style="font-size:0.92rem; line-height:1.5; margin-top:6px;">
+                    Calibrated 30-day forward <strong>30+ DPD probability scores</strong> on eligible <code>&lt;30 DPD</code> accounts plus an interactive <strong>Macro Stress Simulator</strong> for interest-rate &amp; default-multiplier shocks.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    ov4, ov5, ov6 = st.columns(3)
+    with ov4:
+        st.markdown(
+            """
+            <div class="kpi-card" style="height:auto; min-height:155px;">
+                <div class="kpi-label">4. Bring Your Own DB (BYODB)</div>
+                <div style="font-size:0.92rem; line-height:1.5; margin-top:6px;">
+                    Upload <strong>CSV / Excel</strong> or connect read-only to <strong>PostgreSQL</strong>, <strong>Oracle Thin</strong>, or <strong>MS SQL Server</strong> strictly in volatile session RAM — zero disk persistence.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with ov5:
+        st.markdown(
+            """
+            <div class="kpi-card" style="height:auto; min-height:155px;">
+                <div class="kpi-label">5. Executive Reports &amp; Audit</div>
+                <div style="font-size:0.92rem; line-height:1.5; margin-top:6px;">
+                    One-click <strong>PDF / HTML Executive Risk Memo</strong>, CSV exports of EWS alerts &amp; PD scores, Loan 360° telemetry cards, and real-time Data Quality checks (<code>DQ-001..DQ-006</code>).
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with ov6:
+        st.markdown(
+            """
+            <div class="kpi-card" style="height:auto; min-height:155px;">
+                <div class="kpi-label">6. Security &amp; Multi-Tenancy</div>
+                <div style="font-size:0.92rem; line-height:1.5; margin-top:6px;">
+                    Isolated <code>org_id</code> workspaces, RBAC roles (Admin, Manager, Analyst, Auditor), <strong>Telegram OTP</strong> verification, Google Sign-In, and <strong>Razorpay GST billing</strong>.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    st.markdown('<div class="glass-section"><strong>How It Works (4 Simple Steps)</strong></div>', unsafe_allow_html=True)
+    st.markdown(
+        """
+        1. **Explore Free Demo** — Inspect the live 150-loan synthetic NBFC portfolio across Executive KPIs, EWS Workbench, and PD Stress Test.
+        2. **Sign Up & Verify via Telegram OTP** — Create your isolated workspace using email, 10-digit mobile number, and instant Telegram Bot OTP verification.
+        3. **Choose Plan & Pay via Razorpay (+18% GST)** — Start with **Test Mode (₹50 + GST)**, **Lite (₹500/mo + GST)**, or **Pro (₹1,499/mo + GST)**.
+        4. **Connect Your Data & Export Memos** — Upload CSV/Excel or connect PostgreSQL / Oracle / SQL Server read-only and generate Risk Memos in seconds.
+        """
+    )
+
+    cta1, cta2 = st.columns(2)
+    if cta1.button("📊 Open Live Executive Portfolio", type="primary", width="stretch", key="ov_go_exec"):
+        navigate_to_tab("01 Executive Portfolio")
+        st.rerun()
+    if cta2.button("💳 View Pricing & Plans (Test / Lite / Pro + GST)", width="stretch", key="ov_go_pricing"):
+        navigate_to_tab(PRICING_TAB)
+        st.rerun()
+
+# ===========================================================================
 # PAGE 01: EXECUTIVE PORTFOLIO
 # ===========================================================================
-if page == "01 Executive Portfolio":
+elif page == "01 Executive Portfolio":
     st.subheader(f"Executive Portfolio Overview (As-Of: {latest_date})")
 
     regions = ["All"] + sorted(latest_kpi["region"].unique().tolist())
@@ -2354,10 +2776,11 @@ elif page == ADMIN_TAB and is_workspace_admin:
         used_seats = len(users_list)
         total_billed = int(tenant_obj.get("total_billed_inr", ADMIN_BASE_FEE_INR))
 
-        s1, s2, s3 = st.columns(3)
+        s1, s2, s3, s4 = st.columns(4)
         s1.metric("Workspace Status", tenant_obj.get("status", "ACTIVE"))
-        s2.metric("User Seats Used", f"{used_seats} / {purchased_seats} Seats")
-        s3.metric("Total Workspace Value", f"₹{total_billed:,}")
+        s2.metric("Active Plan", tenant_obj.get("plan_name", tenant_obj.get("plan_code", "LITE")))
+        s3.metric("User Seats Used", f"{used_seats} / {purchased_seats} Seats")
+        s4.metric("Total Billed (incl. GST)", f"₹{float(total_billed):,.2f}")
 
         # 1. Custom Workspace Branding
         st.markdown('<div class="glass-section"><strong>1. Custom Organization &amp; Workspace Branding</strong></div>', unsafe_allow_html=True)
@@ -2483,6 +2906,144 @@ elif page == ADMIN_TAB and is_workspace_admin:
                     st.rerun()
         elif not all_tenants:
             st.caption("No tenant workspaces or payment requests recorded yet.")
+
+        # Gateway Status Summary for Platform Owner
+        g1, g2, g3 = st.columns(3)
+        g1.metric("Razorpay Mode", get_razorpay_mode())
+        g2.metric("Telegram OTP Bot", "CONFIGURED" if is_telegram_configured() else "NOT SET")
+        gross_rev = sum(float(p.get("amount_inr", 0)) for p in all_payments if p.get("status") == "APPROVED")
+        g3.metric("Verified Revenue (incl. GST)", f"₹{gross_rev:,.2f}")
+
+# ===========================================================================
+# PAGE 07: PRICING, PLANS & RAZORPAY GST CHECKOUT
+# ===========================================================================
+elif page == PRICING_TAB:
+    st.subheader("Pricing Plans & Razorpay Checkout (+18% GST)")
+    st.caption(f"Transparent SaaS pricing • Current Indian GST rate for IT/SaaS services: **{GST_RATE_PCT:g}%** (SAC `{SAC_CODE}` • 9% CGST + 9% SGST)")
+
+    if is_platform_owner:
+        st.success(
+            f"👑 **Platform Owner Free Access Active** (`{_get_platform_owner_email()}` / `{_get_platform_owner_phone()}`) — "
+            "You have full unlimited Pro access at **₹0** forever with zero charges."
+        )
+
+    p_cols = st.columns(3, gap="medium")
+    for idx, p_code in enumerate(PAID_PLAN_ORDER):
+        spec = PLANS[p_code]
+        bill = calculate_gst_breakdown(p_code)
+        accent = "#2563EB" if p_code == "TEST" else ("#059669" if p_code == "LITE" else "#7C3AED")
+        feat_html = "".join(f"<li style='margin-bottom:4px;'>{html.escape(f)}</li>" for f in spec.features)
+        with p_cols[idx]:
+            st.markdown(
+                f"""
+                <div class="kpi-card" style="height:auto; min-height:360px; border-top:4px solid {accent}; justify-content:flex-start;">
+                    <div>
+                        <span class="role-pill" style="background:{accent};">{html.escape(spec.badge)}</span>
+                        <div style="font-size:1.25rem; font-weight:800; margin-top:8px;">{html.escape(spec.name)}</div>
+                        <div style="font-size:0.84rem; opacity:0.82; margin-top:2px;">{html.escape(spec.tagline)}</div>
+                        <div style="font-size:1.8rem; font-weight:800; margin-top:10px;">{format_inr_exact(bill['base_inr'])} <span style="font-size:0.85rem; font-weight:500;">{html.escape(spec.billing_cycle)}</span></div>
+                        <div style="font-size:0.80rem; margin-top:4px; opacity:0.88;">
+                            + {GST_RATE_PCT:g}% GST ({format_inr_exact(bill['gst_total_inr'])}) = <strong>{format_inr_exact(bill['total_inr'])} total</strong>
+                        </div>
+                        <ul style="font-size:0.84rem; padding-left:18px; margin-top:12px; line-height:1.45;">
+                            {feat_html}
+                        </ul>
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            if is_platform_owner:
+                st.button("✅ Free for Super Admin", key=f"plan_owner_{p_code}", disabled=True, width="stretch")
+            elif current_user.get("tier") == "FREE_DEMO":
+                if st.button(f"Sign Up — {spec.name} ({format_inr_exact(bill['total_inr'])})", type="primary" if p_code == "LITE" else "secondary", key=f"plan_demo_cta_{p_code}", width="stretch"):
+                    _purge_session_tenant_state()
+                    st.session_state.pop("reg_plan_code", None)
+                    st.session_state["selected_signup_plan"] = p_code
+                    st.session_state["auth_screen_mode"] = "Sign Up"
+                    st.session_state.auth_user = None
+                    st.session_state.adult_21_verified = False
+                    st.rerun()
+            else:
+                if st.button(f"Pay {format_inr_exact(bill['total_inr'])} via Razorpay", type="primary" if p_code == "LITE" else "secondary", key=f"plan_pay_{p_code}", width="stretch"):
+                    if not is_razorpay_configured():
+                        st.error("Razorpay is not configured yet. Add `[razorpay] key_id` and `key_secret` in `.streamlit/secrets.toml` to enable live checkout.")
+                    else:
+                        try:
+                            cb_url = ""
+                            try:
+                                r_uri = str(st.secrets.get("auth", {}).get("redirect_uri", ""))
+                                if r_uri.startswith("https://"):
+                                    cb_url = r_uri.rsplit("/", 1)[0]
+                            except Exception:
+                                pass
+                            pl_data = create_payment_link(
+                                plan_code=p_code,
+                                org_id=org_id,
+                                customer_name=current_user.get("name", ""),
+                                customer_email=current_user.get("email", ""),
+                                customer_phone=current_user.get("phone", ""),
+                                callback_url=cb_url,
+                            )
+                            st.session_state["active_razorpay_link"] = pl_data
+                            st.success(f"Razorpay payment link generated for **{spec.name} ({format_inr_exact(bill['total_inr'])})**!")
+                        except Exception as rp_err:
+                            st.error(str(rp_err))
+
+    # Show active Razorpay payment link & server-side verification panel
+    if st.session_state.get("razorpay_init_error"):
+        st.error(f"Razorpay Checkout Error: {st.session_state.pop('razorpay_init_error')}")
+
+    active_link = st.session_state.get("active_razorpay_link")
+    if active_link and active_link.get("short_url"):
+        st.markdown('<div class="glass-section"><strong>Complete Your Razorpay Payment</strong></div>', unsafe_allow_html=True)
+        _b = active_link["bill"]
+        st.write(
+            f"Plan: **`{_b['plan_code']}`** | Base: `{format_inr_exact(_b['base_inr'])}` + "
+            f"18% GST: `{format_inr_exact(_b['gst_total_inr'])}` = **Total `{format_inr_exact(_b['total_inr'])}`** | "
+            f"Link ID: `{active_link['payment_link_id']}`"
+        )
+        l1, l2 = st.columns([1.2, 1.0])
+        l1.link_button("💳 Open Razorpay Secure Checkout", active_link["short_url"], width="stretch", type="primary")
+        if l2.button("🔄 I Have Paid — Verify Payment Status", key="verify_razorpay_btn", width="stretch"):
+            try:
+                status_info = fetch_payment_link_status(active_link["payment_link_id"])
+                if status_info["status"] == "paid":
+                    _act_t = activate_tenant_plan(
+                        org_id=org_id,
+                        plan_code=_b["plan_code"],
+                        payment_id=status_info.get("payment_id", ""),
+                        payment_link_id=active_link["payment_link_id"],
+                    )
+                    st.session_state.auth_user["tier"] = "PAID_TENANT"
+                    st.session_state.auth_user["workspace_status"] = "ACTIVE"
+                    st.session_state.auth_user["plan_code"] = _b["plan_code"]
+                    st.session_state.auth_user["plan_name"] = _act_t.get("plan_name", _b["plan_code"])
+                    st.session_state.pop("active_razorpay_link", None)
+                    st.success("Payment verified with Razorpay! Your dedicated workspace is now ACTIVE.")
+                    st.rerun()
+                else:
+                    st.warning(f"Payment status on Razorpay is currently `{status_info['status']}`. Complete payment first, then click Verify again.")
+            except Exception as v_err:
+                st.error(str(v_err))
+
+    st.markdown('<div class="glass-section"><strong>GST Calculation Breakdown Table (SAC 998314)</strong></div>', unsafe_allow_html=True)
+    gst_rows = []
+    for c in PAID_PLAN_ORDER:
+        b = calculate_gst_breakdown(c)
+        gst_rows.append(
+            {
+                "Plan": PLANS[c].name,
+                "Cycle": PLANS[c].billing_cycle,
+                "Seats Included": PLANS[c].included_seats,
+                "Base Price (INR)": b["base_inr"],
+                "CGST 9% (INR)": b["cgst_inr"],
+                "SGST 9% (INR)": b["sgst_inr"],
+                "Total Payable (INR)": b["total_inr"],
+            }
+        )
+    st.dataframe(pd.DataFrame(gst_rows), width="stretch", hide_index=True)
 
 # ---------------------------------------------------------------------------
 # Single Global Footer at Very Bottom of Every Page
