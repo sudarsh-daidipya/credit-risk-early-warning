@@ -7,7 +7,7 @@ Purpose: Single source of truth for subscription plans (Test, Lite, Pro) and Ind
 from dataclasses import dataclass
 from typing import Dict, List
 
-GST_RATE_PCT: float = 18.0  # Current GST rate for SaaS / IT software services in India (SAC 998314)
+GST_RATE_PCT: float = 0.0  # Currently disabled (non-GST billing). Set to 18.0 once GSTIN is registered.
 SAC_CODE: str = "998314"
 
 

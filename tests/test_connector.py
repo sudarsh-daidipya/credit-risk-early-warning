@@ -80,7 +80,11 @@ def test_byodb_readonly_sql_validator_blocks_bypasses_and_allows_valid_queries()
 def test_saas_control_plane_email_uniqueness_and_status_validation():
     with tempfile.TemporaryDirectory() as td:
         tmp_store = pathlib.Path(td) / "store.json"
-        with patch.object(scp, "CONTROL_STORE_PATH", tmp_store):
+        with (
+            patch.object(scp, "CONTROL_STORE_PATH", tmp_store),
+            patch("app.telegram_otp.is_telegram_configured", return_value=False),
+            patch("app.razorpay_client.is_razorpay_configured", return_value=False),
+        ):
             org_id, _ = scp.create_tenant_workspace(
                 org_name="Alpha NBFC",
                 admin_name="Alpha Admin",
@@ -127,7 +131,11 @@ def test_streamlit_app_footer_nav_admin_parens_and_logout_purge():
     app_file = str(pathlib.Path(__file__).resolve().parent.parent / "app" / "streamlit_app.py")
     with tempfile.TemporaryDirectory() as td:
         tmp_store = pathlib.Path(td) / "store.json"
-        with patch.object(scp, "CONTROL_STORE_PATH", tmp_store):
+        with (
+            patch.object(scp, "CONTROL_STORE_PATH", tmp_store),
+            patch("app.telegram_otp.is_telegram_configured", return_value=False),
+            patch("app.razorpay_client.is_razorpay_configured", return_value=False),
+        ):
             at = AppTest.from_file(app_file, default_timeout=15).run()
             assert not at.exception
             at.button(key="enter_free_demo_btn").click().run()

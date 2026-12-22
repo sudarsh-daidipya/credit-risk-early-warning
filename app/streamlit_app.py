@@ -102,7 +102,7 @@ BASE_TABS = [
     "04 Data Quality & Governance",
     "05 Privacy, Legal & Data Rights",
 ]
-PRICING_TAB = "07 Pricing & Plans (GST)"
+PRICING_TAB = "07 Pricing & Plans"
 ADMIN_TAB = "06 Admin & Workspace Settings"
 
 PD_BAND_ORDER = ["Low Risk", "Moderate Risk", "High Risk", "Critical Risk", "Not Scored"]
@@ -1594,15 +1594,15 @@ if not is_logged_in:
                     Isolated tenant workspaces for banks, NBFCs, and risk teams — powered by RBI SMA-aligned EWS rules, 30-day forward PD scoring, Razorpay billing, and Telegram OTP security.
                 </div>
                 <div class="pricing-card">
-                    <div style="font-weight:700; color:#2563EB; margin-bottom:4px;">🧪 Test Mode — {format_inr_exact(_test_b['base_inr'])} + {GST_RATE_PCT:g}% GST ({format_inr_exact(_test_b['total_inr'])})</div>
+                    <div style="font-weight:700; color:#2563EB; margin-bottom:4px;">🧪 Test Mode — {format_inr_exact(_test_b['total_inr'])}</div>
                     <div>• 7-day full workspace trial with CSV/Excel &amp; PDF exports</div>
                 </div>
                 <div class="pricing-card pricing-card-paid">
-                    <div style="font-weight:700; color:#059669; margin-bottom:4px;">⚡ Lite Plan — {format_inr_exact(_lite_b['base_inr'])}/mo + {GST_RATE_PCT:g}% GST ({format_inr_exact(_lite_b['total_inr'])}/mo)</div>
+                    <div style="font-weight:700; color:#059669; margin-bottom:4px;">⚡ Lite Plan — {format_inr_exact(_lite_b['total_inr'])}/mo</div>
                     <div>• 3 team seats, PostgreSQL BYODB, EWS-001..008 &amp; PD scoring</div>
                 </div>
                 <div class="pricing-card">
-                    <div style="font-weight:700; color:#7C3AED; margin-bottom:4px;">🏢 Pro Plan — {format_inr_exact(_pro_b['base_inr'])}/mo + {GST_RATE_PCT:g}% GST ({format_inr_exact(_pro_b['total_inr'])}/mo)</div>
+                    <div style="font-weight:700; color:#7C3AED; margin-bottom:4px;">🏢 Pro Plan — {format_inr_exact(_pro_b['total_inr'])}/mo</div>
                     <div>• 11 seats, PostgreSQL + Oracle Thin + MS SQL Server BYODB &amp; Branding</div>
                 </div>
                 <div style="font-size:0.80rem; opacity:0.82; margin-top:8px;">
@@ -1764,7 +1764,7 @@ if not is_logged_in:
                 <div class="auth-panel-header" role="region" aria-label="Create Account and Choose Plan">
                     <div class="auth-panel-title">✨ Create Account &amp; Activate Workspace</div>
                     <div class="auth-panel-sub">
-                        Verify your mobile via <strong>Telegram OTP</strong>, select your plan (<strong>Test ₹50+GST</strong>, <strong>Lite ₹500/mo+GST</strong>, or <strong>Pro</strong>), and pay securely via <strong>Razorpay</strong>.
+                        Verify your mobile via <strong>Telegram OTP</strong>, select your plan (<strong>Test ₹50</strong>, <strong>Lite ₹500/mo</strong>, or <strong>Pro ₹1,499/mo</strong>), and pay securely via <strong>Razorpay</strong>.
                     </div>
                 </div>
                 """,
@@ -1778,15 +1778,25 @@ if not is_logged_in:
                 "Select Subscription Plan",
                 options=PAID_PLAN_ORDER,
                 index=PAID_PLAN_ORDER.index(default_plan),
-                format_func=lambda c: f"{PLANS[c].name} — {format_inr_exact(PLANS[c].base_price_inr)} + {GST_RATE_PCT:g}% GST = {format_inr_exact(calculate_gst_breakdown(c)['total_inr'])} ({PLANS[c].billing_cycle})",
+                format_func=lambda c: (
+                    f"{PLANS[c].name} — {format_inr_exact(PLANS[c].base_price_inr)} + {GST_RATE_PCT:g}% GST = {format_inr_exact(calculate_gst_breakdown(c)['total_inr'])} ({PLANS[c].billing_cycle})"
+                    if GST_RATE_PCT > 0
+                    else f"{PLANS[c].name} — {format_inr_exact(calculate_gst_breakdown(c)['total_inr'])} ({PLANS[c].billing_cycle})"
+                ),
                 key="reg_plan_code",
             )
             bill = calculate_gst_breakdown(sel_plan)
-            st.info(
-                f"**GST Invoice Preview (SAC {SAC_CODE}):** Base `{format_inr_exact(bill['base_inr'])}` + "
-                f"CGST (9%) `{format_inr_exact(bill['cgst_inr'])}` + SGST (9%) `{format_inr_exact(bill['sgst_inr'])}` "
-                f"= **Total Payable: {format_inr_exact(bill['total_inr'])}**"
-            )
+            if GST_RATE_PCT > 0:
+                st.info(
+                    f"**GST Invoice Preview (SAC {SAC_CODE}):** Base `{format_inr_exact(bill['base_inr'])}` + "
+                    f"CGST ({GST_RATE_PCT/2:g}%) `{format_inr_exact(bill['cgst_inr'])}` + SGST ({GST_RATE_PCT/2:g}%) `{format_inr_exact(bill['sgst_inr'])}` "
+                    f"= **Total Payable: {format_inr_exact(bill['total_inr'])}**"
+                )
+            else:
+                st.info(
+                    f"**Selected Plan:** **{PLANS[sel_plan].name}** ({PLANS[sel_plan].billing_cycle}) — "
+                    f"**Total Payable: {format_inr_exact(bill['total_inr'])}** *(No extra GST)*"
+                )
 
             new_org = st.text_input("Organization / NBFC Name", value="", placeholder="e.g., Apex Finserve Ltd.", key="reg_org_name")
             new_admin_name = st.text_input("Full Name", value="", placeholder="Enter your full name", key="reg_admin_name")
@@ -1840,7 +1850,7 @@ if not is_logged_in:
                             st.error(msg)
 
             age_ack_reg = st.checkbox(
-                "Confirm Authorised Adult Operator (21+) & accept Terms, Refund Policy, and GST billing.",
+                "Confirm Authorised Adult Operator (21+) & accept Terms, Refund Policy, and subscription pricing.",
                 value=True,
                 key="reg_21_chk",
             )
@@ -1914,9 +1924,9 @@ if not is_logged_in:
             st.markdown(
                 """
                 <div class="terms-preview-box" role="region" aria-label="Terms and Conditions Preview">
-                    <strong>CR-EWIS SaaS Terms, GST Pricing &amp; Disclaimers:</strong>
+                    <strong>CR-EWIS SaaS Terms, Pricing &amp; Disclaimers:</strong>
                     <ul>
-                        <li><strong>Subscription Plans (+18% GST, SAC 998314):</strong> Free Demo is ₹0. <strong>Test Mode:</strong> ₹50 + GST (₹59, 7 days). <strong>Lite Plan:</strong> ₹500/month + GST (₹590/month). <strong>Pro Plan:</strong> ₹1,499/month + GST (₹1,769/month).</li>
+                        <li><strong>Subscription Plans:</strong> Free Demo is ₹0. <strong>Test Mode:</strong> ₹50 (7 days). <strong>Lite Plan:</strong> ₹500/month. <strong>Pro Plan:</strong> ₹1,499/month. *(Currently flat pricing; no extra GST charged.)*</li>
                         <li><strong>Decision-Support Only:</strong> All Early Warning Signals (<code>EWS-001</code> to <code>EWS-008</code>) and 30-Day Forward PD scores require mandatory human analyst review.</li>
                         <li><strong>Zero Disk Persistence:</strong> Uploaded files and BYODB credentials stay strictly in volatile session RAM per isolated <code>org_id</code>.</li>
                     </ul>
@@ -2201,7 +2211,7 @@ if page == OVERVIEW_TAB:
             <div class="kpi-card" style="height:auto; min-height:155px;">
                 <div class="kpi-label">6. Security &amp; Multi-Tenancy</div>
                 <div style="font-size:0.92rem; line-height:1.5; margin-top:6px;">
-                    Isolated <code>org_id</code> workspaces, RBAC roles (Admin, Manager, Analyst, Auditor), <strong>Telegram OTP</strong> verification, Google Sign-In, and <strong>Razorpay GST billing</strong>.
+                    Isolated <code>org_id</code> workspaces, RBAC roles (Admin, Manager, Analyst, Auditor), <strong>Telegram OTP</strong> verification, Google Sign-In, and <strong>Razorpay payments</strong>.
                 </div>
             </div>
             """,
@@ -2213,7 +2223,7 @@ if page == OVERVIEW_TAB:
         """
         1. **Explore Free Demo** — Inspect the live 150-loan synthetic NBFC portfolio across Executive KPIs, EWS Workbench, and PD Stress Test.
         2. **Sign Up & Verify via Telegram OTP** — Create your isolated workspace using email, 10-digit mobile number, and instant Telegram Bot OTP verification.
-        3. **Choose Plan & Pay via Razorpay (+18% GST)** — Start with **Test Mode (₹50 + GST)**, **Lite (₹500/mo + GST)**, or **Pro (₹1,499/mo + GST)**.
+        3. **Choose Plan & Pay via Razorpay** — Start with **Test Mode (₹50)**, **Lite (₹500/mo)**, or **Pro (₹1,499/mo)**.
         4. **Connect Your Data & Export Memos** — Upload CSV/Excel or connect PostgreSQL / Oracle / SQL Server read-only and generate Risk Memos in seconds.
         """
     )
@@ -2222,7 +2232,7 @@ if page == OVERVIEW_TAB:
     if cta1.button("📊 Open Live Executive Portfolio", type="primary", width="stretch", key="ov_go_exec"):
         navigate_to_tab("01 Executive Portfolio")
         st.rerun()
-    if cta2.button("💳 View Pricing & Plans (Test / Lite / Pro + GST)", width="stretch", key="ov_go_pricing"):
+    if cta2.button("💳 View Pricing & Plans (Test / Lite / Pro)", width="stretch", key="ov_go_pricing"):
         navigate_to_tab(PRICING_TAB)
         st.rerun()
 
@@ -2780,7 +2790,7 @@ elif page == ADMIN_TAB and is_workspace_admin:
         s1.metric("Workspace Status", tenant_obj.get("status", "ACTIVE"))
         s2.metric("Active Plan", tenant_obj.get("plan_name", tenant_obj.get("plan_code", "LITE")))
         s3.metric("User Seats Used", f"{used_seats} / {purchased_seats} Seats")
-        s4.metric("Total Billed (incl. GST)", f"₹{float(total_billed):,.2f}")
+        s4.metric("Total Billed", f"₹{float(total_billed):,.2f}")
 
         # 1. Custom Workspace Branding
         st.markdown('<div class="glass-section"><strong>1. Custom Organization &amp; Workspace Branding</strong></div>', unsafe_allow_html=True)
@@ -2912,14 +2922,17 @@ elif page == ADMIN_TAB and is_workspace_admin:
         g1.metric("Razorpay Mode", get_razorpay_mode())
         g2.metric("Telegram OTP Bot", "CONFIGURED" if is_telegram_configured() else "NOT SET")
         gross_rev = sum(float(p.get("amount_inr", 0)) for p in all_payments if p.get("status") == "APPROVED")
-        g3.metric("Verified Revenue (incl. GST)", f"₹{gross_rev:,.2f}")
+        g3.metric("Verified Revenue", f"₹{gross_rev:,.2f}")
 
 # ===========================================================================
 # PAGE 07: PRICING, PLANS & RAZORPAY GST CHECKOUT
 # ===========================================================================
 elif page == PRICING_TAB:
-    st.subheader("Pricing Plans & Razorpay Checkout (+18% GST)")
-    st.caption(f"Transparent SaaS pricing • Current Indian GST rate for IT/SaaS services: **{GST_RATE_PCT:g}%** (SAC `{SAC_CODE}` • 9% CGST + 9% SGST)")
+    st.subheader("Pricing Plans & Razorpay Checkout" + (f" (+{GST_RATE_PCT:g}% GST)" if GST_RATE_PCT > 0 else ""))
+    if GST_RATE_PCT > 0:
+        st.caption(f"Transparent SaaS pricing • Current Indian GST rate for IT/SaaS services: **{GST_RATE_PCT:g}%** (SAC `{SAC_CODE}` • {GST_RATE_PCT/2:g}% CGST + {GST_RATE_PCT/2:g}% SGST)")
+    else:
+        st.caption("Transparent flat SaaS pricing — no extra GST charged currently. Secure checkout via Razorpay (UPI, Cards, Netbanking).")
 
     if is_platform_owner:
         st.success(
@@ -2943,7 +2956,7 @@ elif page == PRICING_TAB:
                         <div style="font-size:0.84rem; opacity:0.82; margin-top:2px;">{html.escape(spec.tagline)}</div>
                         <div style="font-size:1.8rem; font-weight:800; margin-top:10px;">{format_inr_exact(bill['base_inr'])} <span style="font-size:0.85rem; font-weight:500;">{html.escape(spec.billing_cycle)}</span></div>
                         <div style="font-size:0.80rem; margin-top:4px; opacity:0.88;">
-                            + {GST_RATE_PCT:g}% GST ({format_inr_exact(bill['gst_total_inr'])}) = <strong>{format_inr_exact(bill['total_inr'])} total</strong>
+                            {(f'+ {GST_RATE_PCT:g}% GST ({format_inr_exact(bill["gst_total_inr"])}) = <strong>{format_inr_exact(bill["total_inr"])} total</strong>') if GST_RATE_PCT > 0 else 'Flat price • No extra GST'}
                         </div>
                         <ul style="font-size:0.84rem; padding-left:18px; margin-top:12px; line-height:1.45;">
                             {feat_html}
@@ -3000,9 +3013,9 @@ elif page == PRICING_TAB:
         st.markdown('<div class="glass-section"><strong>Complete Your Razorpay Payment</strong></div>', unsafe_allow_html=True)
         _b = active_link["bill"]
         st.write(
-            f"Plan: **`{_b['plan_code']}`** | Base: `{format_inr_exact(_b['base_inr'])}` + "
-            f"18% GST: `{format_inr_exact(_b['gst_total_inr'])}` = **Total `{format_inr_exact(_b['total_inr'])}`** | "
-            f"Link ID: `{active_link['payment_link_id']}`"
+            f"Plan: **`{_b['plan_code']}`** | Base: `{format_inr_exact(_b['base_inr'])}`"
+            + (f" + {_b['gst_rate_pct']:g}% GST: `{format_inr_exact(_b['gst_total_inr'])}`" if _b["gst_rate_pct"] > 0 else "")
+            + f" = **Total `{format_inr_exact(_b['total_inr'])}`** | Link ID: `{active_link['payment_link_id']}`"
         )
         l1, l2 = st.columns([1.2, 1.0])
         l1.link_button("💳 Open Razorpay Secure Checkout", active_link["short_url"], width="stretch", type="primary")
@@ -3028,21 +3041,24 @@ elif page == PRICING_TAB:
             except Exception as v_err:
                 st.error(str(v_err))
 
-    st.markdown('<div class="glass-section"><strong>GST Calculation Breakdown Table (SAC 998314)</strong></div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="glass-section"><strong>{"GST Calculation Breakdown Table (SAC " + SAC_CODE + ")" if GST_RATE_PCT > 0 else "Plan Comparison Summary"}</strong></div>',
+        unsafe_allow_html=True,
+    )
     gst_rows = []
     for c in PAID_PLAN_ORDER:
         b = calculate_gst_breakdown(c)
-        gst_rows.append(
-            {
-                "Plan": PLANS[c].name,
-                "Cycle": PLANS[c].billing_cycle,
-                "Seats Included": PLANS[c].included_seats,
-                "Base Price (INR)": b["base_inr"],
-                "CGST 9% (INR)": b["cgst_inr"],
-                "SGST 9% (INR)": b["sgst_inr"],
-                "Total Payable (INR)": b["total_inr"],
-            }
-        )
+        row = {
+            "Plan": PLANS[c].name,
+            "Cycle": PLANS[c].billing_cycle,
+            "Seats Included": PLANS[c].included_seats,
+            "Base Price (INR)": b["base_inr"],
+        }
+        if GST_RATE_PCT > 0:
+            row[f"CGST {GST_RATE_PCT/2:g}% (INR)"] = b["cgst_inr"]
+            row[f"SGST {GST_RATE_PCT/2:g}% (INR)"] = b["sgst_inr"]
+        row["Total Payable (INR)"] = b["total_inr"]
+        gst_rows.append(row)
     st.dataframe(pd.DataFrame(gst_rows), width="stretch", hide_index=True)
 
 # ---------------------------------------------------------------------------

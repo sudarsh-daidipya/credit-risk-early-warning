@@ -109,12 +109,17 @@ def create_payment_link(
     plan = PLANS[bill["plan_code"]]
     ref_id = f"CREWIS_{org_id}_{bill['plan_code']}_{secrets.token_hex(3).upper()}"[:40]
 
+    desc_tax = (
+        f" + {bill['gst_rate_pct']:g}% GST ₹{bill['gst_total_inr']:g}"
+        if bill["gst_rate_pct"] > 0
+        else ""
+    )
     body: Dict[str, Any] = {
         "amount": bill["amount_paise"],
         "currency": "INR",
         "accept_partial": False,
         "reference_id": ref_id,
-        "description": f"CR-EWIS {plan.name} (₹{bill['base_inr']:g} + 18% GST ₹{bill['gst_total_inr']:g})",
+        "description": f"CR-EWIS {plan.name} (₹{bill['base_inr']:g}{desc_tax})",
         "customer": {
             "name": customer_name.strip()[:60] or "CR-EWIS User",
             "email": customer_email.strip().lower(),

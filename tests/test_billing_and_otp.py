@@ -23,25 +23,30 @@ APP_FILE = str(pathlib.Path(__file__).resolve().parent.parent / "app" / "streaml
 
 
 def test_gst_pricing_breakdowns_exact_paise():
-    assert GST_RATE_PCT == 18.0
+    # Default billing is flat (0% GST until GSTIN is registered)
+    assert GST_RATE_PCT == 0.0
 
     test_b = calculate_gst_breakdown("TEST")
     assert test_b["base_inr"] == 50.0
-    assert test_b["gst_total_inr"] == 9.0
-    assert test_b["total_inr"] == 59.0
-    assert test_b["amount_paise"] == 5900
+    assert test_b["gst_total_inr"] == 0.0
+    assert test_b["total_inr"] == 50.0
+    assert test_b["amount_paise"] == 5000
 
     lite_b = calculate_gst_breakdown("LITE")
     assert lite_b["base_inr"] == 500.0
-    assert lite_b["gst_total_inr"] == 90.0
-    assert lite_b["total_inr"] == 590.0
-    assert lite_b["amount_paise"] == 59000
+    assert lite_b["gst_total_inr"] == 0.0
+    assert lite_b["total_inr"] == 500.0
+    assert lite_b["amount_paise"] == 50000
 
     pro_b = calculate_gst_breakdown("PRO")
     assert pro_b["base_inr"] == 1499.0
-    assert pro_b["cgst_inr"] + pro_b["sgst_inr"] == pro_b["gst_total_inr"]
-    assert pro_b["total_inr"] == round(pro_b["base_inr"] + pro_b["gst_total_inr"], 2)
-    assert pro_b["amount_paise"] == int(round(pro_b["total_inr"] * 100))
+    assert pro_b["total_inr"] == 1499.0
+    assert pro_b["amount_paise"] == 149900
+
+    # Verify 18% GST calculation still works accurately whenever re-enabled
+    lite_gst = calculate_gst_breakdown("LITE", gst_rate_pct=18.0)
+    assert lite_gst["cgst_inr"] == 45.0 and lite_gst["sgst_inr"] == 45.0
+    assert lite_gst["total_inr"] == 590.0 and lite_gst["amount_paise"] == 59000
 
     with pytest.raises(ValueError, match="Unknown plan"):
         calculate_gst_breakdown("INVALID")
@@ -71,7 +76,7 @@ def test_razorpay_hmac_signature_and_mocked_payment_link():
     # Mocked Payment Link creation sends exact GST-inclusive paise amount
     mock_resp = MagicMock()
     mock_resp.status_code = 200
-    mock_resp.json.return_value = {"id": "plink_TEST", "short_url": "https://rzp.io/i/test", "status": "created", "amount": 59000}
+    mock_resp.json.return_value = {"id": "plink_TEST", "short_url": "https://rzp.io/i/test", "status": "created", "amount": 50000}
     with (
         patch.object(rp, "get_razorpay_credentials", return_value=("rzp_test_key", "rzp_test_sec")),
         patch("app.razorpay_client.httpx.Client") as mock_client_cls,
@@ -80,9 +85,9 @@ def test_razorpay_hmac_signature_and_mocked_payment_link():
         mock_client.post.return_value = mock_resp
         out = rp.create_payment_link("LITE", "ORG_1", "Demo User", "u@example.com", "9876543210")
         assert out["payment_link_id"] == "plink_TEST"
-        assert out["amount_paise"] == 59000
+        assert out["amount_paise"] == 50000
         sent_json = mock_client.post.call_args.kwargs["json"]
-        assert sent_json["amount"] == 59000
+        assert sent_json["amount"] == 50000
         assert sent_json["customer"]["contact"] == "+919876543210"
 
     # Mocked status check
@@ -182,11 +187,11 @@ def test_saas_plan_activation_phone_login_and_idempotency():
             assert t1["status"] == "ACTIVE"
             assert t1["plan_code"] == "LITE"
             assert t1["purchased_seats"] == PLANS["LITE"].included_seats
-            assert t1["total_billed_inr"] == 590.0
+            assert t1["total_billed_inr"] == 500.0
 
             # Duplicate call with same payment_id must NOT double-bill
             t2 = scp.activate_tenant_plan(org_id, "LITE", payment_id="pay_SAME", payment_link_id="plink_1")
-            assert t2["total_billed_inr"] == 590.0
+            assert t2["total_billed_inr"] == 500.0
 
             # Login using mobile number works
             sess = scp.authenticate_tenant_user("+91 98765-43210", "password123")
@@ -210,12 +215,12 @@ def test_streamlit_auth_split_corner_demo_overview_pricing_and_super_admin():
             assert not at.exception
             assert at.session_state["active_tab"] == "00 What This App Does"
 
-            at.radio(key="sidebar_nav_radio").set_value("07 Pricing & Plans (GST)").run()
+            at.radio(key="sidebar_nav_radio").set_value("07 Pricing & Plans").run()
             assert not at.exception
-            # Verify GST table shows 59 / 590 / 1769
+            # Verify flat pricing table shows 50 / 500 / 1499
             gst_df = at.dataframe[0].value
             totals = set(gst_df["Total Payable (INR)"].tolist())
-            assert 59.0 in totals and 590.0 in totals
+            assert totals == {50.0, 500.0, 1499.0}
 
             # Clicking "Sign Up — Lite Plan" takes user cleanly to Sign Up screen with LITE pre-selected
             at.button(key="plan_demo_cta_LITE").click().run()
@@ -245,5 +250,5 @@ def test_streamlit_auth_split_corner_demo_overview_pricing_and_super_admin():
                 assert at_sa.session_state["auth_user"]["tier"] == "PAID_TENANT"
                 at_sa.radio(key="sidebar_nav_radio").set_value("06 Admin & Workspace Settings").run()
                 assert not at_sa.exception
-                at_sa.radio(key="sidebar_nav_radio").set_value("07 Pricing & Plans (GST)").run()
+                at_sa.radio(key="sidebar_nav_radio").set_value("07 Pricing & Plans").run()
                 assert not at_sa.exception
