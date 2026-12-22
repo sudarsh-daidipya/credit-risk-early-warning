@@ -2,9 +2,10 @@
 File: app/streamlit_app.py
 Project: CR-EWIS (Credit Risk, Loan Portfolio & Early Warning Intelligence System)
 Purpose: Multi-Tenant SaaS Operational Risk & EWS Workbench with Google Sign-In (OIDC),
-         Two-Tier Access (Free Synthetic Demo vs. Paid Dedicated Workspace at ₹200 Base + ₹100/User),
-         Frontend Admin & Seat Control Panel, BYODB (CSV/Excel, PostgreSQL, Oracle Thin, MS SQL Server),
-         RBI SMA-Aligned EWS Rules, Macro Stress-Testing Simulator, and PDF/HTML Executive Risk Memo.
+         Platform Owner Super-Admin Privileges, Two-Tier Access (Free Synthetic Demo vs.
+         Paid Dedicated Workspace at ₹200 Base + ₹100/User), Frontend Admin & Seat Control Panel,
+         BYODB (CSV/Excel, PostgreSQL, Oracle Thin, MS SQL Server), RBI SMA-Aligned EWS Rules,
+         Macro Stress-Testing Simulator, and Latin-1 Safe PDF/HTML Executive Risk Memo.
 Compliance: Implements all 19 mandatory governance, privacy, accessibility, and safety controls.
 """
 
@@ -97,7 +98,7 @@ def _get_platform_owner_email() -> str:
             return str(secret_owner).strip().lower()
     except Exception:
         pass
-    return os.getenv("PLATFORM_OWNER_EMAIL", "owner@crewis-platform.local").strip().lower()
+    return os.getenv("PLATFORM_OWNER_EMAIL", "sudarsh06@gmail.com").strip().lower()
 
 
 def _google_oidc_configured() -> bool:
@@ -106,6 +107,36 @@ def _google_oidc_configured() -> bool:
         return bool(auth_sec and "google" in auth_sec and hasattr(st, "login"))
     except Exception:
         return False
+
+
+def _build_platform_owner_session(email: str, name: str, provider: str) -> dict:
+    """Grants full Paid Tenant + Platform Owner Super Admin privileges to PLATFORM_OWNER_EMAIL."""
+    return {
+        "tier": "PAID_TENANT",
+        "org_id": "ORG_PLATFORM_OWNER",
+        "org_name": "CR-EWIS Platform Governance",
+        "desk_title": "CR-EWIS Risk & Early Warning Command Center",
+        "workspace_status": "ACTIVE",
+        "user_id": "USR_PLATFORM_OWNER",
+        "name": name.strip() or "Sudarsh Daidipya",
+        "email": email.strip().lower(),
+        "role": "Platform Owner",
+        "auth_provider": provider,
+    }
+
+
+def _authenticate_super_admin_secret(email: str, password: str) -> dict | None:
+    """Fallback check against [super_admin] in st.secrets if OIDC session resets."""
+    try:
+        sa = st.secrets.get("super_admin", {})
+        sa_email = str(sa.get("email", "")).strip().lower()
+        sa_pwd = str(sa.get("password", ""))
+        sa_name = str(sa.get("name", "Sudarsh Daidipya")).strip()
+        if sa_email and sa_pwd and email.strip().lower() == sa_email and password == sa_pwd:
+            return _build_platform_owner_session(sa_email, sa_name, "Super Admin Secret")
+    except Exception:
+        pass
+    return None
 
 
 def navigate_to_tab(tab_name: str) -> None:
@@ -253,6 +284,17 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool, is_logged_in: bool) -
             }}
             .auth-panel-title {{ font-size: 1.20rem; font-weight: 700; color: #FFFFFF !important; margin-bottom: 4px; }}
             .auth-panel-sub {{ font-size: 0.86rem; color: #CBD5E1 !important; line-height: 1.45; }}
+            .terms-preview-box {{
+                background: rgba(15, 23, 42, 0.90);
+                border: 1px solid rgba(96, 165, 250, 0.42);
+                border-left: 4px solid #60A5FA;
+                border-radius: 12px;
+                padding: 14px 18px;
+                margin-top: 10px;
+                margin-bottom: 12px;
+                font-size: 0.84rem;
+                line-height: 1.5;
+            }}
             .user-badge-box {{
                 background: rgba(30, 41, 59, 0.82);
                 border: 1px solid rgba(148, 163, 184, 0.28);
@@ -417,6 +459,7 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool, is_logged_in: bool) -
             .pricing-card-paid {{ border-left: 4px solid #059669; }}
             .auth-panel-title {{ font-size: 1.20rem; font-weight: 700; color: #0F172A !important; }}
             .auth-panel-sub {{ font-size: 0.86rem; color: #334155 !important; }}
+            .terms-preview-box {{ background: #EFF6FF; border: 1px solid #93C5FD; border-left: 4px solid #1D4ED8; border-radius: 12px; padding: 14px 18px; margin-top: 10px; margin-bottom: 12px; font-size: 0.84rem; }}
             .user-badge-box {{ background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }}
             .role-pill {{ display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; color: #FFFFFF !important; margin-top: 4px; }}
             .disclaimer-banner {{ background: rgba(239, 246, 255, 0.92); border-left: 4px solid #1E40AF; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; }}
@@ -447,7 +490,7 @@ def render_global_footer(is_authenticated: bool) -> None:
             """
             <div class="global-footer" role="contentinfo">
                 <div><strong>© 2026 CR-EWIS Analytics Platform. All Rights Reserved.</strong></div>
-                <div class="global-footer-sub">Maintained by Sudarsh Daidipya (Data & Business Analyst, Navi Mumbai, India) | Governance & Privacy Desk: <code>governance@crewis-demo.local</code> | Release: <strong>v1.1 (Dark Glass UI)</strong></div>
+                <div class="global-footer-sub">Maintained by Sudarsh Daidipya (Data & Business Analyst, Navi Mumbai, India) | Governance & Privacy Desk: <code>sudarshdaidipya@gmail.com</code> | Release: <strong>v1.2 (Dark Glass UI)</strong></div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -489,7 +532,6 @@ def normalize_ews_domain_alignment(df: pd.DataFrame, org_id: str) -> pd.DataFram
     out["assigned_reviewer"] = out["assigned_reviewer"].apply(lambda v: _clean_str(v, "Unassigned"))
     out["reviewer_notes"] = out["reviewer_notes"].apply(lambda v: _clean_str(v, ""))
 
-    # Strict org_id isolation for session disposition overrides
     all_overrides = st.session_state.get("tenant_alert_overrides", {})
     org_overrides = all_overrides.get(org_id, {})
     if org_overrides:
@@ -760,6 +802,25 @@ def save_tenant_disposition(org_id: str, alert_id: str, old_status: str, new_sta
     )
 
 
+def _pdf_safe(text: object) -> str:
+    """Sanitizes Unicode punctuation/currency symbols to latin-1 safe ASCII for fpdf2 core fonts."""
+    s = str(text or "")
+    replacements = {
+        "\u2014": "-",    # em-dash —
+        "\u2013": "-",    # en-dash –
+        "\u2022": "*",    # bullet •
+        "\u20b9": "INR ", # rupee ₹
+        "\u2018": "'",
+        "\u2019": "'",
+        "\u201c": '"',
+        "\u201d": '"',
+        "\u2026": "...",
+    }
+    for bad, good in replacements.items():
+        s = s.replace(bad, good)
+    return s.encode("latin-1", errors="replace").decode("latin-1")
+
+
 def generate_executive_pdf_memo(
     as_of_date: str,
     tot_loans: int,
@@ -782,14 +843,17 @@ def generate_executive_pdf_memo(
     pdf.set_text_color(255, 255, 255)
     pdf.set_font("Helvetica", "B", 13)
     pdf.set_xy(14, 13)
-    pdf.cell(182, 7, f"CR-EWIS | {user_info['org_name'][:32]} — RISK BRIEFING MEMO", ln=True)
+    org_clean = _pdf_safe(user_info.get("org_name", "CR-EWIS"))[:32]
+    pdf.cell(182, 7, f"CR-EWIS | {org_clean} - RISK BRIEFING MEMO", ln=True)
     pdf.set_font("Helvetica", "", 8.5)
     pdf.set_xy(14, 21)
     gen_ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    op_name = _pdf_safe(user_info.get("name", "Operator"))
+    op_role = _pdf_safe(user_info.get("role", "Analyst"))
     pdf.cell(
         182,
         6,
-        f"Snapshot: {as_of_date} | Generated: {gen_ts} | Operator: {user_info['name']} ({user_info['role']})",
+        _pdf_safe(f"Snapshot: {as_of_date} | Generated: {gen_ts} | Operator: {op_name} ({op_role})"),
         ln=True,
     )
 
@@ -809,13 +873,13 @@ def generate_executive_pdf_memo(
     for k1, v1, k2, v2 in metrics_rows:
         pdf.set_xy(10, y_curr)
         pdf.set_font("Helvetica", "B", 9)
-        pdf.cell(48, 8, k1, border=1, fill=True)
+        pdf.cell(48, 8, _pdf_safe(k1), border=1, fill=True)
         pdf.set_font("Helvetica", "", 9)
-        pdf.cell(47, 8, v1, border=1)
+        pdf.cell(47, 8, _pdf_safe(v1), border=1)
         pdf.set_font("Helvetica", "B", 9)
-        pdf.cell(48, 8, k2, border=1, fill=True)
+        pdf.cell(48, 8, _pdf_safe(k2), border=1, fill=True)
         pdf.set_font("Helvetica", "", 9)
-        pdf.cell(47, 8, v2, border=1, ln=True)
+        pdf.cell(47, 8, _pdf_safe(v2), border=1, ln=True)
         y_curr += 8
 
     y_curr += 5
@@ -839,7 +903,7 @@ def generate_executive_pdf_memo(
         )
         for _, r in sev_grp.iterrows():
             pdf.set_xy(10, y_curr)
-            pdf.cell(60, 7, str(r["severity"]), border=1)
+            pdf.cell(60, 7, _pdf_safe(r["severity"]), border=1)
             pdf.cell(60, 7, f"{int(r['cnt']):,}", border=1)
             pdf.cell(70, 7, f"INR {float(r['exp']):,.2f} L", border=1, ln=True)
             y_curr += 7
@@ -872,12 +936,12 @@ def generate_executive_pdf_memo(
         for _, r in top5.iterrows():
             pd_txt = f"{float(r['risk_probability']):.2%}" if pd.notna(r["risk_probability"]) else str(r["risk_band"])
             pdf.set_xy(10, y_curr)
-            pdf.cell(32, 7, str(r["loan_id"])[:16], border=1)
-            pdf.cell(42, 7, str(r["product_family"])[:22], border=1)
-            pdf.cell(26, 7, str(r["region"])[:14], border=1)
+            pdf.cell(32, 7, _pdf_safe(r["loan_id"])[:16], border=1)
+            pdf.cell(42, 7, _pdf_safe(r["product_family"])[:22], border=1)
+            pdf.cell(26, 7, _pdf_safe(r["region"])[:14], border=1)
             pdf.cell(18, 7, str(int(r["dpd"])), border=1)
             pdf.cell(36, 7, f"{float(r['outstanding_principal']):,.0f}", border=1)
-            pdf.cell(36, 7, pd_txt[:18], border=1, ln=True)
+            pdf.cell(36, 7, _pdf_safe(pd_txt)[:18], border=1, ln=True)
             y_curr += 7
 
     y_curr = max(y_curr + 8, 242)
@@ -890,7 +954,9 @@ def generate_executive_pdf_memo(
     pdf.multi_cell(
         190,
         4.2,
-        "CR-EWIS is an analytical decision-support tool. All Early Warning Signals (EWS-001 to EWS-008) and 30-Day Forward PD scores require mandatory human analyst review before initiating customer outreach or collections action. Client files and BYODB sessions reside strictly in volatile RAM with zero server disk persistence.",
+        _pdf_safe(
+            "CR-EWIS is an analytical decision-support tool. All Early Warning Signals (EWS-001 to EWS-008) and 30-Day Forward PD scores require mandatory human analyst review before initiating customer outreach or collections action. Client files and BYODB sessions reside strictly in volatile RAM with zero server disk persistence."
+        ),
     )
 
     pdf.set_xy(10, 276)
@@ -901,12 +967,12 @@ def generate_executive_pdf_memo(
     pdf.cell(
         190,
         4.5,
-        "Maintained by Sudarsh Daidipya (Data & Business Analyst, Navi Mumbai, India) | governance@crewis-demo.local | Release: v1.1",
+        "Maintained by Sudarsh Daidipya (Data & Business Analyst, Navi Mumbai, India) | sudarshdaidipya@gmail.com | Release: v1.2",
         ln=True,
     )
 
     raw_out = pdf.output()
-    return bytes(raw_out) if isinstance(raw_out, (bytes, bytearray)) else raw_out.encode("latin-1")
+    return bytes(raw_out) if isinstance(raw_out, (bytes, bytearray)) else raw_out.encode("latin-1", errors="replace")
 
 
 def generate_executive_html_memo(
@@ -926,7 +992,7 @@ def generate_executive_html_memo(
 <head><meta charset="utf-8"><title>CR-EWIS Executive Risk Memo ({html.escape(as_of_date)})</title>
 <style>body{{font-family:Arial,sans-serif;margin:32px;color:#0F172A}}h1{{background:#0F172A;color:#fff;padding:16px;border-radius:8px}}table{{width:100%;border-collapse:collapse;margin:16px 0}}th,td{{border:1px solid #CBD5E1;padding:10px;text-align:left}}th{{background:#F1F5F9}}.footer{{margin-top:28px;font-size:12px;color:#475569;border-top:1px solid #CBD5E1;padding-top:12px}}</style>
 </head><body>
-<h1>CR-EWIS | {html.escape(user_info['org_name'])} — Risk Briefing Memo</h1>
+<h1>CR-EWIS | {html.escape(user_info['org_name'])} - Risk Briefing Memo</h1>
 <p><strong>Snapshot:</strong> {html.escape(as_of_date)} | <strong>Generated:</strong> {gen_ts} | <strong>Operator:</strong> {html.escape(user_info['name'])} ({html.escape(user_info['role'])})</p>
 <table>
 <tr><th>Total Loans</th><td>{tot_loans:,}</td><th>Principal Exposure</th><td>INR {tot_pos/1e7:.2f} Cr</td></tr>
@@ -934,7 +1000,7 @@ def generate_executive_html_memo(
 <tr><th>High-Severity EWS Loans</th><td>{high_ews_cnt:,} Accounts</td><th>High-Severity EWS Exposure</th><td>INR {high_ews_exp/1e5:.2f} L</td></tr>
 </table>
 <p><strong>Decision-Support Notice:</strong> CR-EWIS is an analytical decision-support platform. All Early Warning Signals (EWS-001 to EWS-008) and 30-Day Forward PD scores require mandatory human analyst review before initiating customer outreach or collections action.</p>
-<div class="footer">© 2026 CR-EWIS Analytics Platform. All Rights Reserved.<br>Maintained by Sudarsh Daidipya (Data & Business Analyst, Navi Mumbai, India) | Governance & Privacy Desk: governance@crewis-demo.local | Release: v1.1</div>
+<div class="footer">© 2026 CR-EWIS Analytics Platform. All Rights Reserved.<br>Maintained by Sudarsh Daidipya (Data & Business Analyst, Navi Mumbai, India) | Governance & Privacy Desk: sudarshdaidipya@gmail.com | Release: v1.2</div>
 </body></html>"""
     return doc.encode("utf-8")
 
@@ -958,10 +1024,13 @@ if "active_tab" not in st.session_state:
 if st.session_state.auth_user is None and _google_oidc_configured():
     try:
         if getattr(st.user, "is_logged_in", False):
-            g_email = getattr(st.user, "email", "")
-            g_name = getattr(st.user, "name", "")
+            g_email = str(getattr(st.user, "email", "")).strip().lower()
+            g_name = str(getattr(st.user, "name", "")).strip()
             if g_email:
-                st.session_state.auth_user = resolve_google_oidc_user(g_email, g_name)
+                if g_email == _get_platform_owner_email():
+                    st.session_state.auth_user = _build_platform_owner_session(g_email, g_name, "Google Sign-In")
+                else:
+                    st.session_state.auth_user = resolve_google_oidc_user(g_email, g_name)
                 st.session_state.adult_21_verified = True
     except Exception:
         pass
@@ -1009,7 +1078,7 @@ if not is_logged_in:
         st.markdown(
             f"""
             <div class="brand-showcase" role="region" aria-label="CR-EWIS SaaS Tiers and Governance">
-                <div class="brand-pill">🛡️ Multi-Tenant NBFC Risk SaaS • v1.1</div>
+                <div class="brand-pill">🛡️ Multi-Tenant NBFC Risk SaaS • v1.2</div>
                 <div class="brand-headline">Early Warning Intelligence &amp; Forward PD Telemetry</div>
                 <div class="brand-lead">
                     Isolated tenant workspaces for credit teams, risk managers, and compliance auditors—with zero server disk persistence and pure-Python BYODB connectors.
@@ -1044,9 +1113,9 @@ if not is_logged_in:
             unsafe_allow_html=True,
         )
 
-        # Tier 1 Instant Free Demo Entry
+        # Tier 1 Instant Free Demo Entry (Shortened label to prevent truncation)
         if st.button(
-            "⚡ Enter Free Synthetic Demo Mode (No Credentials Required)",
+            "⚡ Enter Free Synthetic Demo Mode",
             type="primary",
             use_container_width=True,
             key="enter_free_demo_btn",
@@ -1068,40 +1137,41 @@ if not is_logged_in:
             st.session_state["scroll_to_top"] = True
             st.rerun()
 
-        # Google Sign-In (OIDC)
+        # Google Sign-In (OIDC) — Clean UI without exposing internal config paths
         if _google_oidc_configured():
-            if st.button("🌐 Continue with Google Sign-In (OAuth 2.0 / OIDC)", use_container_width=True, key="google_oidc_btn"):
+            if st.button("🌐 Continue with Google Sign-In", use_container_width=True, key="google_oidc_btn"):
                 st.login("google")
-        else:
-            st.caption("🌐 Google Sign-In (OIDC): Ready — configure `[auth.google]` in `.streamlit/secrets.toml` to activate OAuth redirect.")
 
         auth_mode = st.tabs(["Workspace Sign In", f"Create Paid Workspace (₹{ADMIN_BASE_FEE_INR} + ₹{ADDITIONAL_USER_FEE_INR}/User)"])
 
-        # Tab A: Standard Email/Password Sign In (Strictly Empty Inputs)
+        # Tab A: Standard Email/Password Sign In (Strictly Empty Inputs + [super_admin] fallback)
         with auth_mode[0]:
             login_email = st.text_input("Work Email", value="", placeholder="Enter your registered workspace email", key="saas_login_email")
             login_pwd = st.text_input("Password", value="", type="password", placeholder="Enter your workspace password", key="saas_login_pwd")
 
-            ack_c1, terms_c1 = st.columns([3.1, 1.4])
-            with ack_c1:
-                age_ack_login = st.checkbox(
-                    "Confirm Authorised Adult Operator (21+): I verify I am 21+ and accept Terms & Conditions.",
-                    value=False,
-                    key="saas_login_21_chk",
-                )
-            with terms_c1:
-                if st.button("Terms & Conditions", key="login_terms_btn_a", use_container_width=True):
-                    st.session_state["show_login_terms"] = not st.session_state.get("show_login_terms", False)
+            age_ack_login = st.checkbox(
+                "Confirm Authorised Adult Operator (21+): I verify I am 21+ and accept Terms & Conditions.",
+                value=False,
+                key="saas_login_21_chk",
+            )
 
             if st.button("Sign In to Dedicated Workspace", use_container_width=True, key="saas_login_submit"):
                 if not age_ack_login:
                     st.error("Access restricted: Please confirm 21+ Authorised Operator status.")
                 else:
                     try:
-                        user_payload = authenticate_tenant_user(login_email, login_pwd)
+                        user_payload = _authenticate_super_admin_secret(login_email, login_pwd)
+                        if user_payload is None:
+                            user_payload = authenticate_tenant_user(login_email, login_pwd)
                         if user_payload is None:
                             st.error("Invalid email or password, or workspace not yet registered.")
                         else:
+                            if user_payload.get("email", "").lower() == _get_platform_owner_email():
+                                user_payload = _build_platform_owner_session(
+                                    user_payload["email"],
+                                    user_payload["name"],
+                                    user_payload.get("auth_provider", "Email/Password"),
+                                )
                             st.session_state.auth_user = user_payload
                             st.session_state.adult_21_verified = True
                             st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"
@@ -1204,13 +1274,13 @@ if tenant_obj is not None:
     current_user["workspace_status"] = tenant_obj.get("status", "PENDING_PAYMENT_VERIFICATION")
     current_user["tier"] = "PAID_TENANT" if tenant_obj.get("status") == "ACTIVE" else "PENDING_TENANT"
 
-is_paid_tenant = current_user.get("tier") == "PAID_TENANT"
 is_platform_owner = current_user.get("email", "").lower() == _get_platform_owner_email()
-user_role = current_user.get("role", "Demo Evaluator")
+is_paid_tenant = (current_user.get("tier") == "PAID_TENANT") or is_platform_owner
+user_role = "Platform Owner" if is_platform_owner else current_user.get("role", "Demo Evaluator")
 is_workspace_admin = (user_role == "Workspace Admin" and tenant_obj is not None) or is_platform_owner
 
-can_edit_alerts = user_role in ("Workspace Admin", "Manager", "Analyst", "Demo Evaluator")
-can_approve_high = user_role in ("Workspace Admin", "Manager")
+can_edit_alerts = user_role in ("Platform Owner", "Workspace Admin", "Manager", "Analyst", "Demo Evaluator")
+can_approve_high = user_role in ("Platform Owner", "Workspace Admin", "Manager")
 
 available_tabs = list(BASE_TABS)
 if is_workspace_admin:
@@ -1219,6 +1289,7 @@ if st.session_state.get("active_tab") not in available_tabs:
     st.session_state["active_tab"] = available_tabs[0]
 
 badge_colors = {
+    "Platform Owner": "#7C3AED",
     "Workspace Admin": "#059669",
     "Manager": "#0284C7",
     "Analyst": "#2563EB",
@@ -1300,7 +1371,7 @@ page = st.session_state["active_tab"]
 # ---------------------------------------------------------------------------
 active_source = get_active_source()
 
-if current_user.get("tier") == "PENDING_TENANT":
+if current_user.get("tier") == "PENDING_TENANT" and not is_platform_owner:
     st.warning(
         f"⏳ Workspace `{current_user['org_name']}` (`{org_id}`) is awaiting Platform Owner payment verification "
         f"(Ref: `{tenant_obj.get('payment_ref', 'N/A')}`). Currently running in Free Synthetic Demo fallback until approved."
@@ -1952,7 +2023,6 @@ elif page == ADMIN_TAB and is_workspace_admin:
                     except ValueError as err:
                         st.error(str(err))
 
-            # Active / Suspended Toggle for Non-Admin Users
             non_admin_users = [u for u in users_list if u["role"] != "Workspace Admin"]
             if non_admin_users:
                 st.markdown("#### Manage Seat Status (`Active` / `Suspended`)")
@@ -1991,7 +2061,27 @@ elif page == ADMIN_TAB and is_workspace_admin:
     if is_platform_owner:
         st.markdown('<div class="glass-section"><strong>3. Platform Owner — Tenant Activation &amp; Payment Approval Queue</strong></div>', unsafe_allow_html=True)
         all_tenants, all_payments = list_all_tenants_and_payments()
+        if all_tenants:
+            st.markdown("#### Registered Tenant Workspaces")
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Org ID": t["org_id"],
+                            "Organization": t["org_name"],
+                            "Admin Email": t["admin_email"],
+                            "Status": t["status"],
+                            "Seats": f"{len(t.get('users', []))} / {t.get('purchased_seats', 1)}",
+                            "Billed (INR)": t.get("total_billed_inr", 200),
+                        }
+                        for t in all_tenants
+                    ]
+                ),
+                use_container_width=True,
+                hide_index=True,
+            )
         if all_payments:
+            st.markdown("#### Payment & Seat Expansion Requests")
             st.dataframe(pd.DataFrame(all_payments), use_container_width=True, hide_index=True)
             pending_reqs = [p for p in all_payments if p["status"] == "PENDING"]
             if pending_reqs:
@@ -2004,12 +2094,10 @@ elif page == ADMIN_TAB and is_workspace_admin:
                     approve_payment_request(req_id)
                     st.success(f"Approved `{req_id}` and activated tenant privileges.")
                     st.rerun()
-        else:
-            st.caption("No payment requests recorded yet.")
+        elif not all_tenants:
+            st.caption("No tenant workspaces or payment requests recorded yet.")
 
 # ---------------------------------------------------------------------------
 # Single Global Footer at Very Bottom of Every Page
 # ---------------------------------------------------------------------------
 render_global_footer(is_authenticated=True)
-
-
