@@ -1,4 +1,4 @@
-# Model Card — CR-EWIS 30-Day Forward Delinquency Risk Model (`PD_BASELINE_LR_v1.0_SYNTH`)
+# Model Card - CR-EWIS 30-Day Forward Delinquency Risk Model (`PD_BASELINE_LR_v1.0_SYNTH`)
 
 > **MANDATORY GOVERNANCE NOTICE:** This model is trained and evaluated exclusively on **100% synthetic, tokenised portfolio records** (`DATA_MODE=SYNTHETIC_ONLY`). It is a **decision-support prioritisation tool only** and must never be used to autonomously approve/reject credit, declare regulatory Fraud/Red Flagged Accounts (RFA), or override core LMS NPA classification.
 
@@ -28,7 +28,7 @@
 ---
 
 ## 3. Explainability, Guardrails & Monitoring
-- **Reason Codes (`BR-015`):** Top local risk contributors are stored in `mart.fact_risk_score.top_reason_codes` and displayed alongside rule-based EWS triggers (`EWS-001` to `EWS-008`) as directional indicators—never as causal proof.
+- **Reason Codes (`BR-015`):** Top local risk contributors are stored in `mart.fact_risk_score.top_reason_codes` and displayed alongside rule-based EWS triggers (`EWS-001` to `EWS-008`) as directional indicators-never as causal proof.
 - **Human-in-the-Loop Mandate:** All collection outreach, restructuring offers, or watchlist escalations require authorised Credit Risk / Collections reviewer sign-off (`audit.ews_disposition_history`).
 - **Ongoing Drift & Governance Controls:**
   - Monthly monitoring of score distribution (PSI), calibration Brier drift, missingness, and segment parity across `product_code`, `region`, and `age_band`.

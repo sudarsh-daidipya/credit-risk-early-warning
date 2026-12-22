@@ -1,4 +1,4 @@
-# CR-EWIS — Credit Risk, Loan Portfolio & Early Warning Intelligence System
+# CR-EWIS - Credit Risk, Loan Portfolio & Early Warning Intelligence System
 
 > **Disclaimer (Synthetic Data & Decision Support Notice):**
 > This repository and demonstration environment use **100% synthetic, non-identifiable data** created purely for portfolio analytics and architectural demonstration. CR-EWIS is a decision-support analytics platform; it does **not** autonomously approve/reject credit, classify fraud or Red Flagged Accounts (RFA), replace core Loan Management Systems (LMS), or serve as a certified regulatory compliance or credit bureau engine.

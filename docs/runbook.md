@@ -1,4 +1,4 @@
-# Operations & Disaster Recovery Runbook — CR-EWIS (`v1.0`)
+# Operations & Disaster Recovery Runbook - CR-EWIS (`v1.0`)
 
 - **Application:** Credit Risk, Loan Portfolio & Early Warning Intelligence System (CR-EWIS)
 - **Database:** PostgreSQL 19 (`crewis_db` on `localhost:5432`, user `postgres`)

@@ -194,7 +194,7 @@ candidate_alerts AS (
         sp.snapshot_date_key,
         sp.snapshot_date,
         'Data-Quality-Hold' AS severity,
-        'Data conflict: DPD and overdue balance mismatch — hold behavioural action' AS reason_summary,
+        'Data conflict: DPD and overdue balance mismatch - hold behavioural action' AS reason_summary,
         jsonb_build_object(
             'curr_dpd', sp.curr_dpd,
             'curr_overdue', sp.curr_overdue

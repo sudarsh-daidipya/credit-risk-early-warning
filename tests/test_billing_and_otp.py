@@ -222,7 +222,7 @@ def test_streamlit_auth_split_corner_demo_overview_pricing_and_super_admin():
             totals = set(gst_df["Total Payable (INR)"].tolist())
             assert totals == {50.0, 500.0, 1499.0}
 
-            # Clicking "Sign Up — Lite Plan" takes user cleanly to Sign Up screen with LITE pre-selected
+            # Clicking "Sign Up - Lite Plan" takes user cleanly to Sign Up screen with LITE pre-selected
             at.button(key="plan_demo_cta_LITE").click().run()
             assert not at.exception
             assert at.session_state["auth_screen_mode"] == "Sign Up"

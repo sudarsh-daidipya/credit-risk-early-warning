@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS mart.dim_product (
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 4. dim_customer (Minimised & Tokenised Borrower Attributes — No Direct PII)
+-- 4. dim_customer (Minimised & Tokenised Borrower Attributes - No Direct PII)
 CREATE TABLE IF NOT EXISTS mart.dim_customer (
     customer_key        SERIAL PRIMARY KEY,
     customer_token      VARCHAR(32) NOT NULL UNIQUE, -- Pseudonymous token (e.g., CUST_000001)

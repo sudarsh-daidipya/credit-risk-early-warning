@@ -672,7 +672,7 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool, is_logged_in: bool) -
             [data-testid="stExpander"] summary p {{
                 color: #0F172A !important;
             }}
-            /* Alerts (info, warning, success, error) — fix inner stAlertContainer dark background! */
+            /* Alerts (info, warning, success, error) - fix inner stAlertContainer dark background! */
             [data-testid="stAlert"],
             section[data-testid="stSidebar"] [data-testid="stAlert"] {{
                 background: transparent !important;
@@ -989,12 +989,12 @@ def build_loan_360_card_html(loan_id: str, s_row: pd.Series, a_match: pd.DataFra
 
         if remarks:
             rev_tag = f" ({reviewer})" if reviewer and reviewer.lower() != "unassigned" else ""
-            disp_str = f"{disp_status}{rev_tag} — {remarks}"
+            disp_str = f"{disp_status}{rev_tag} - {remarks}"
         else:
-            disp_str = f"{disp_status} — No analyst remarks recorded"
+            disp_str = f"{disp_status} - No analyst remarks recorded"
     else:
         ews_reason_str = "No Active EWS Alert Triggered"
-        disp_str = "OPEN — No analyst remarks recorded"
+        disp_str = "OPEN - No analyst remarks recorded"
 
     return f"""
     <div class="telemetry-card" role="region" aria-label="Loan 360 Telemetry Card">
@@ -1219,7 +1219,7 @@ def _pdf_safe(text: object) -> str:
     """Sanitizes Unicode punctuation/currency symbols to latin-1 safe ASCII for fpdf2 core fonts."""
     s = str(text or "")
     replacements = {
-        "\u2014": "-",    # em-dash —
+        "\u2014": "-",    # em-dash -
         "\u2013": "-",    # en-dash –
         "\u2022": "*",    # bullet •
         "\u20b9": "INR ", # rupee ₹
@@ -1591,18 +1591,18 @@ if not is_logged_in:
                 <div class="brand-pill">🛡️ Multi-Tenant NBFC Risk SaaS • v1.2</div>
                 <div class="brand-headline">Early Warning Intelligence &amp; Forward PD Telemetry</div>
                 <div class="brand-lead">
-                    Isolated tenant workspaces for banks, NBFCs, and risk teams — powered by RBI SMA-aligned EWS rules, 30-day forward PD scoring, Razorpay billing, and Telegram OTP security.
+                    Isolated tenant workspaces for banks, NBFCs, and risk teams - powered by RBI SMA-aligned EWS rules, 30-day forward PD scoring, Razorpay billing, and Telegram OTP security.
                 </div>
                 <div class="pricing-card">
-                    <div style="font-weight:700; color:#2563EB; margin-bottom:4px;">🧪 Test Mode — {format_inr_exact(_test_b['total_inr'])}</div>
+                    <div style="font-weight:700; color:#2563EB; margin-bottom:4px;">🧪 Test Mode - {format_inr_exact(_test_b['total_inr'])}</div>
                     <div>• 7-day full workspace trial with CSV/Excel &amp; PDF exports</div>
                 </div>
                 <div class="pricing-card pricing-card-paid">
-                    <div style="font-weight:700; color:#059669; margin-bottom:4px;">⚡ Lite Plan — {format_inr_exact(_lite_b['total_inr'])}/mo</div>
+                    <div style="font-weight:700; color:#059669; margin-bottom:4px;">⚡ Lite Plan - {format_inr_exact(_lite_b['total_inr'])}/mo</div>
                     <div>• 3 team seats, PostgreSQL BYODB, EWS-001..008 &amp; PD scoring</div>
                 </div>
                 <div class="pricing-card">
-                    <div style="font-weight:700; color:#7C3AED; margin-bottom:4px;">🏢 Pro Plan — {format_inr_exact(_pro_b['total_inr'])}/mo</div>
+                    <div style="font-weight:700; color:#7C3AED; margin-bottom:4px;">🏢 Pro Plan - {format_inr_exact(_pro_b['total_inr'])}/mo</div>
                     <div>• 11 seats, PostgreSQL + Oracle Thin + MS SQL Server BYODB &amp; Branding</div>
                 </div>
                 <div style="font-size:0.80rem; opacity:0.82; margin-top:8px;">
@@ -1779,9 +1779,9 @@ if not is_logged_in:
                 options=PAID_PLAN_ORDER,
                 index=PAID_PLAN_ORDER.index(default_plan),
                 format_func=lambda c: (
-                    f"{PLANS[c].name} — {format_inr_exact(PLANS[c].base_price_inr)} + {GST_RATE_PCT:g}% GST = {format_inr_exact(calculate_gst_breakdown(c)['total_inr'])} ({PLANS[c].billing_cycle})"
+                    f"{PLANS[c].name} - {format_inr_exact(PLANS[c].base_price_inr)} + {GST_RATE_PCT:g}% GST = {format_inr_exact(calculate_gst_breakdown(c)['total_inr'])} ({PLANS[c].billing_cycle})"
                     if GST_RATE_PCT > 0
-                    else f"{PLANS[c].name} — {format_inr_exact(calculate_gst_breakdown(c)['total_inr'])} ({PLANS[c].billing_cycle})"
+                    else f"{PLANS[c].name} - {format_inr_exact(calculate_gst_breakdown(c)['total_inr'])} ({PLANS[c].billing_cycle})"
                 ),
                 key="reg_plan_code",
             )
@@ -1794,7 +1794,7 @@ if not is_logged_in:
                 )
             else:
                 st.info(
-                    f"**Selected Plan:** **{PLANS[sel_plan].name}** ({PLANS[sel_plan].billing_cycle}) — "
+                    f"**Selected Plan:** **{PLANS[sel_plan].name}** ({PLANS[sel_plan].billing_cycle}) - "
                     f"**Total Payable: {format_inr_exact(bill['total_inr'])}** *(No extra GST)*"
                 )
 
@@ -2132,11 +2132,11 @@ chart_template = "plotly_dark" if dark_glass else "plotly_white"
 # PAGE 00: WHAT THIS APP DOES (PRODUCT OVERVIEW)
 # ===========================================================================
 if page == OVERVIEW_TAB:
-    st.subheader("What CR-EWIS Does — Credit Risk & Early Warning Overview")
+    st.subheader("What CR-EWIS Does - Credit Risk & Early Warning Overview")
     st.markdown(
         """
         <div class="glass-section">
-            <strong>CR-EWIS (Credit Risk, Loan Portfolio &amp; Early Warning Intelligence System)</strong> helps Indian Banks, NBFCs, Digital Lenders, and Risk Analysts monitor loan portfolios in real time, catch repayment stress <em>before</em> accounts turn NPA, estimate 30-day forward default risk, and export audit-ready executive briefings — with <strong>zero client data stored on server disk</strong>.
+            <strong>CR-EWIS (Credit Risk, Loan Portfolio &amp; Early Warning Intelligence System)</strong> helps Indian Banks, NBFCs, Digital Lenders, and Risk Analysts monitor loan portfolios in real time, catch repayment stress <em>before</em> accounts turn NPA, estimate 30-day forward default risk, and export audit-ready executive briefings - with <strong>zero client data stored on server disk</strong>.
         </div>
         """,
         unsafe_allow_html=True,
@@ -2161,7 +2161,7 @@ if page == OVERVIEW_TAB:
             <div class="kpi-card kpi-card-warn" style="height:auto; min-height:155px;">
                 <div class="kpi-label">2. Early Warning Rules (EWS)</div>
                 <div style="font-size:0.92rem; line-height:1.5; margin-top:6px;">
-                    Automated <code>EWS-001</code> to <code>EWS-008</code> alerts detect EMI bounces, rapid DPD jumps, bureau score drops, concentration risk &amp; DQ anomalies — with analyst dispositions &amp; audit trail.
+                    Automated <code>EWS-001</code> to <code>EWS-008</code> alerts detect EMI bounces, rapid DPD jumps, bureau score drops, concentration risk &amp; DQ anomalies - with analyst dispositions &amp; audit trail.
                 </div>
             </div>
             """,
@@ -2187,7 +2187,7 @@ if page == OVERVIEW_TAB:
             <div class="kpi-card" style="height:auto; min-height:155px;">
                 <div class="kpi-label">4. Bring Your Own DB (BYODB)</div>
                 <div style="font-size:0.92rem; line-height:1.5; margin-top:6px;">
-                    Upload <strong>CSV / Excel</strong> or connect read-only to <strong>PostgreSQL</strong>, <strong>Oracle Thin</strong>, or <strong>MS SQL Server</strong> strictly in volatile session RAM — zero disk persistence.
+                    Upload <strong>CSV / Excel</strong> or connect read-only to <strong>PostgreSQL</strong>, <strong>Oracle Thin</strong>, or <strong>MS SQL Server</strong> strictly in volatile session RAM - zero disk persistence.
                 </div>
             </div>
             """,
@@ -2221,10 +2221,10 @@ if page == OVERVIEW_TAB:
     st.markdown('<div class="glass-section"><strong>How It Works (4 Simple Steps)</strong></div>', unsafe_allow_html=True)
     st.markdown(
         """
-        1. **Explore Free Demo** — Inspect the live 150-loan synthetic NBFC portfolio across Executive KPIs, EWS Workbench, and PD Stress Test.
-        2. **Sign Up & Verify via Telegram OTP** — Create your isolated workspace using email, 10-digit mobile number, and instant Telegram Bot OTP verification.
-        3. **Choose Plan & Pay via Razorpay** — Start with **Test Mode (₹50)**, **Lite (₹500/mo)**, or **Pro (₹1,499/mo)**.
-        4. **Connect Your Data & Export Memos** — Upload CSV/Excel or connect PostgreSQL / Oracle / SQL Server read-only and generate Risk Memos in seconds.
+        1. **Explore Free Demo** - Inspect the live 150-loan synthetic NBFC portfolio across Executive KPIs, EWS Workbench, and PD Stress Test.
+        2. **Sign Up & Verify via Telegram OTP** - Create your isolated workspace using email, 10-digit mobile number, and instant Telegram Bot OTP verification.
+        3. **Choose Plan & Pay via Razorpay** - Start with **Test Mode (₹50)**, **Lite (₹500/mo)**, or **Pro (₹1,499/mo)**.
+        4. **Connect Your Data & Export Memos** - Upload CSV/Excel or connect PostgreSQL / Oracle / SQL Server read-only and generate Risk Memos in seconds.
         """
     )
 
@@ -2451,7 +2451,7 @@ elif page == "01 Executive Portfolio":
 # ===========================================================================
 elif page == "02 Early Warning Workbench":
     st.subheader("Early Warning Signal (EWS) Investigation Workbench")
-    st.caption("RBI SMA-aligned rules (`EWS-001` to `EWS-008`) — mandatory human analyst review required before any customer outreach or collections action.")
+    st.caption("RBI SMA-aligned rules (`EWS-001` to `EWS-008`) - mandatory human analyst review required before any customer outreach or collections action.")
 
     avail_sevs = sorted(alerts_df["severity"].unique().tolist()) if not alerts_df.empty else ["HIGH", "MEDIUM", "LOW", "DATA-QUALITY-HOLD"]
     avail_statuses = sorted(alerts_df["disposition_status"].unique().tolist()) if not alerts_df.empty else ["OPEN", "IN_REVIEW", "ESCALATED"]
@@ -2712,8 +2712,8 @@ elif page == "05 Privacy, Legal & Data Rights":
         st.subheader("Commercial & Pricing Policy (Controls #3 & #9)")
         st.markdown(
             f"""
-            - **Tier 1 — Free Synthetic Demo Mode (₹0):** Instant evaluation access using built-in synthetic 21+ NBFC portfolio data (`EWS-001` to `EWS-008`, PD scoring, and Stress Simulator). External data connectors and team user seats are locked in Demo Mode.
-            - **Tier 2 — Dedicated Paid Workspace (₹{ADMIN_BASE_FEE_INR} Base + ₹{ADDITIONAL_USER_FEE_INR} per Additional User Seat):**
+            - **Tier 1 - Free Synthetic Demo Mode (₹0):** Instant evaluation access using built-in synthetic 21+ NBFC portfolio data (`EWS-001` to `EWS-008`, PD scoring, and Stress Simulator). External data connectors and team user seats are locked in Demo Mode.
+            - **Tier 2 - Dedicated Paid Workspace (₹{ADMIN_BASE_FEE_INR} Base + ₹{ADDITIONAL_USER_FEE_INR} per Additional User Seat):**
               - **₹{ADMIN_BASE_FEE_INR}** one-time base fee to provision a dedicated personal Admin Workspace (includes **1 Workspace Admin seat**, custom workspace branding, and full BYODB access for CSV/Excel, PostgreSQL, Oracle Thin Mode, and MS SQL Server).
               - **₹{ADDITIONAL_USER_FEE_INR}** per additional team user seat (`Analyst`, `Manager`, or `Auditor` roles), strictly enforced against purchased seat quotas.
             - **Refund Terms:** Workspace creation and additional seat fees are 100% refundable prior to workspace activation or if payment reference verification is declined.
@@ -2849,7 +2849,7 @@ elif page == ADMIN_TAB and is_workspace_admin:
                 target_u = st.selectbox(
                     "Select Team Member",
                     options=non_admin_users,
-                    format_func=lambda u: f"{u['name']} ({u['email']}) — {u['status']}",
+                    format_func=lambda u: f"{u['name']} ({u['email']}) - {u['status']}",
                     key="toggle_user_sel",
                 )
                 t_c1, t_c2 = st.columns(2)
@@ -2878,7 +2878,7 @@ elif page == ADMIN_TAB and is_workspace_admin:
 
     # 3. Platform Owner Payment Verification & Tenant Activation Switch
     if is_platform_owner:
-        st.markdown('<div class="glass-section"><strong>3. Platform Owner — Tenant Activation &amp; Payment Approval Queue</strong></div>', unsafe_allow_html=True)
+        st.markdown('<div class="glass-section"><strong>3. Platform Owner - Tenant Activation &amp; Payment Approval Queue</strong></div>', unsafe_allow_html=True)
         all_tenants, all_payments = list_all_tenants_and_payments()
         if all_tenants:
             st.markdown("#### Registered Tenant Workspaces")
@@ -2932,11 +2932,11 @@ elif page == PRICING_TAB:
     if GST_RATE_PCT > 0:
         st.caption(f"Transparent SaaS pricing • Current Indian GST rate for IT/SaaS services: **{GST_RATE_PCT:g}%** (SAC `{SAC_CODE}` • {GST_RATE_PCT/2:g}% CGST + {GST_RATE_PCT/2:g}% SGST)")
     else:
-        st.caption("Transparent flat SaaS pricing — no extra GST charged currently. Secure checkout via Razorpay (UPI, Cards, Netbanking).")
+        st.caption("Transparent flat SaaS pricing - no extra GST charged currently. Secure checkout via Razorpay (UPI, Cards, Netbanking).")
 
     if is_platform_owner:
         st.success(
-            f"👑 **Platform Owner Free Access Active** (`{_get_platform_owner_email()}` / `{_get_platform_owner_phone()}`) — "
+            f"👑 **Platform Owner Free Access Active** (`{_get_platform_owner_email()}` / `{_get_platform_owner_phone()}`) - "
             "You have full unlimited Pro access at **₹0** forever with zero charges."
         )
 
@@ -2970,7 +2970,7 @@ elif page == PRICING_TAB:
             if is_platform_owner:
                 st.button("✅ Free for Super Admin", key=f"plan_owner_{p_code}", disabled=True, width="stretch")
             elif current_user.get("tier") == "FREE_DEMO":
-                if st.button(f"Sign Up — {spec.name} ({format_inr_exact(bill['total_inr'])})", type="primary" if p_code == "LITE" else "secondary", key=f"plan_demo_cta_{p_code}", width="stretch"):
+                if st.button(f"Sign Up - {spec.name} ({format_inr_exact(bill['total_inr'])})", type="primary" if p_code == "LITE" else "secondary", key=f"plan_demo_cta_{p_code}", width="stretch"):
                     _purge_session_tenant_state()
                     st.session_state.pop("reg_plan_code", None)
                     st.session_state["selected_signup_plan"] = p_code
@@ -3019,7 +3019,7 @@ elif page == PRICING_TAB:
         )
         l1, l2 = st.columns([1.2, 1.0])
         l1.link_button("💳 Open Razorpay Secure Checkout", active_link["short_url"], width="stretch", type="primary")
-        if l2.button("🔄 I Have Paid — Verify Payment Status", key="verify_razorpay_btn", width="stretch"):
+        if l2.button("🔄 I Have Paid - Verify Payment Status", key="verify_razorpay_btn", width="stretch"):
             try:
                 status_info = fetch_payment_link_status(active_link["payment_link_id"])
                 if status_info["status"] == "paid":

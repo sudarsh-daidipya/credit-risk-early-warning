@@ -139,7 +139,7 @@ def create_tenant_workspace(
     tenant_record = {
         "org_id": org_id,
         "org_name": org_clean,
-        "desk_title": f"{org_clean} — Credit Risk & EWS Command Center",
+        "desk_title": f"{org_clean} - Credit Risk & EWS Command Center",
         "admin_name": admin_clean,
         "admin_email": email_clean,
         "admin_phone": phone_clean,

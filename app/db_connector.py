@@ -157,7 +157,7 @@ def render_data_source_sidebar(is_paid_tenant: bool, on_upgrade_click) -> None:
         if not is_paid_tenant:
             st.session_state["tenant_data_mode"] = "SYNTHETIC_DEMO"
             st.info(
-                "**Tier 1 — Free Synthetic Demo Mode:** Running on built-in synthetic 21+ NBFC portfolio data in volatile RAM."
+                "**Tier 1 - Free Synthetic Demo Mode:** Running on built-in synthetic 21+ NBFC portfolio data in volatile RAM."
             )
             st.caption(
                 "🔒 Custom CSV/Excel uploads, PostgreSQL, Oracle Thin, and MS SQL Server BYODB connectors are locked in Free Demo Mode."
@@ -266,7 +266,7 @@ def render_data_source_sidebar(is_paid_tenant: bool, on_upgrade_click) -> None:
                     st.session_state["tenant_byodb_df"] = scored_sql_df
                     st.session_state["tenant_byodb_label"] = conn_label
                     st.session_state["tenant_data_mode"] = "BYODB_SQL"
-                    st.success(f"Connected ({conn_label}) — {len(scored_sql_df):,} rows loaded into volatile RAM.")
+                    st.success(f"Connected ({conn_label}) - {len(scored_sql_df):,} rows loaded into volatile RAM.")
                     st.rerun()
                 except Exception as exc:
                     st.error(f"Connection / Schema Error: {exc}")

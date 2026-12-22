@@ -132,7 +132,7 @@ CREATE TABLE IF NOT EXISTS mart.fact_collection_activity (
 CREATE INDEX IF NOT EXISTS idx_fca_loan_id       ON mart.fact_collection_activity(loan_id);
 CREATE INDEX IF NOT EXISTS idx_fca_activity_date ON mart.fact_collection_activity(activity_date);
 
--- 5. fact_ews_alert (Grain: 1 row per alert_id — Decision-Support Indicator Only)
+-- 5. fact_ews_alert (Grain: 1 row per alert_id - Decision-Support Indicator Only)
 CREATE TABLE IF NOT EXISTS mart.fact_ews_alert (
     alert_key           BIGSERIAL PRIMARY KEY,
     alert_id            VARCHAR(40) NOT NULL UNIQUE,
