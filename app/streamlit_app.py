@@ -240,11 +240,15 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool, is_logged_in: bool) -
                 border-radius: 12px !important;
             }}
             header[data-testid="stHeader"] {{
-                background: rgba(11, 17, 32, 0.88) !important;
-                backdrop-filter: blur(12px) !important;
+                background: rgba(11, 17, 32, 0.85) !important;
+                backdrop-filter: blur(14px) !important;
+                -webkit-backdrop-filter: blur(14px) !important;
+                border-bottom: 1px solid rgba(148, 163, 184, 0.16) !important;
             }}
-            header[data-testid="stHeader"] * {{
+            header[data-testid="stHeader"] button,
+            header[data-testid="stHeader"] a {{
                 color: #F8FAFC !important;
+                background: transparent !important;
             }}
             [data-testid="stCheckbox"] label p {{
                 white-space: normal !important;
@@ -442,6 +446,15 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool, is_logged_in: bool) -
     else:
         css = f"""
         <style>
+            @keyframes fadeSlideUp {{
+                from {{ opacity: 0; transform: translateY(12px); }}
+                to {{ opacity: 1; transform: translateY(0); }}
+            }}
+            @keyframes glassGlow {{
+                0% {{ box-shadow: 0 8px 26px rgba(37, 99, 235, 0.10); }}
+                50% {{ box-shadow: 0 12px 32px rgba(59, 130, 246, 0.18); }}
+                100% {{ box-shadow: 0 8px 26px rgba(37, 99, 235, 0.10); }}
+            }}
             {sidebar_login_css}
             html, body, [class*="css"] {{
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -449,23 +462,29 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool, is_logged_in: bool) -
             }}
             .stApp {{
                 color-scheme: light !important;
-                background: linear-gradient(135deg, #E0E7FF 0%, #F8FAFC 48%, #DBEAFE 100%) !important;
-                background-attachment: fixed;
+                background:
+                    radial-gradient(circle at 12% 18%, rgba(59, 130, 246, 0.24) 0%, transparent 40%),
+                    radial-gradient(circle at 86% 12%, rgba(99, 102, 241, 0.20) 0%, transparent 38%),
+                    radial-gradient(circle at 78% 82%, rgba(16, 185, 129, 0.18) 0%, transparent 42%),
+                    radial-gradient(circle at 18% 85%, rgba(56, 189, 248, 0.18) 0%, transparent 40%),
+                    linear-gradient(140deg, #EEF2FF 0%, #F8FAFC 48%, #E0F2FE 100%) !important;
+                background-attachment: fixed !important;
                 color: #0F172A !important;
             }}
             header[data-testid="stHeader"] {{
-                background: rgba(248, 250, 252, 0.90) !important;
-                backdrop-filter: blur(12px) !important;
-                border-bottom: 1px solid rgba(148, 163, 184, 0.35) !important;
+                background: rgba(255, 255, 255, 0.68) !important;
+                backdrop-filter: blur(16px) !important;
+                -webkit-backdrop-filter: blur(16px) !important;
+                border-bottom: 1px solid rgba(148, 163, 184, 0.28) !important;
             }}
-            header[data-testid="stHeader"] *,
             header[data-testid="stHeader"] button,
-            header[data-testid="stHeader"] a {{
+            header[data-testid="stHeader"] a,
+            header[data-testid="stHeader"] span {{
                 color: #0F172A !important;
-                fill: #0F172A !important;
+                background: transparent !important;
             }}
             .block-container {{
-                padding-top: 1.75rem !important;
+                padding-top: 1.5rem !important;
                 padding-bottom: 2rem !important;
                 max-width: 1280px;
             }}
@@ -483,10 +502,13 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool, is_logged_in: bool) -
             .glass-hero-title {{ font-size: 1.42rem; font-weight: 700; color: #FFFFFF !important; }}
             .glass-hero-sub {{ font-size: 0.88rem; color: #E2E8F0 !important; margin-top: 4px; }}
             .role-pill {{ display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; color: #FFFFFF !important; margin-top: 4px; }}
-            /* Sidebar light glass surface */
+            /* Sidebar frosted light glass surface */
             section[data-testid="stSidebar"] {{
-                background: rgba(255, 255, 255, 0.94) !important;
-                border-right: 1px solid #CBD5E1 !important;
+                background: rgba(255, 255, 255, 0.74) !important;
+                backdrop-filter: blur(20px) !important;
+                -webkit-backdrop-filter: blur(20px) !important;
+                border-right: 1px solid rgba(255, 255, 255, 0.85) !important;
+                box-shadow: 4px 0 24px rgba(15, 23, 42, 0.06) !important;
             }}
             section[data-testid="stSidebar"] > div {{
                 background: transparent !important;
@@ -500,7 +522,6 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool, is_logged_in: bool) -
             section[data-testid="stSidebar"] div[data-testid="stCaptionContainer"] {{
                 color: #0F172A !important;
             }}
-            /* Keep role pill white text inside sidebar */
             section[data-testid="stSidebar"] .role-pill {{
                 color: #FFFFFF !important;
             }}
@@ -512,9 +533,13 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool, is_logged_in: bool) -
             [data-testid="stBaseButton-secondaryFormSubmit"],
             section[data-testid="stSidebar"] button[kind="secondary"],
             section[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] {{
-                background-color: #FFFFFF !important;
-                border: 1px solid #CBD5E1 !important;
+                background: rgba(255, 255, 255, 0.82) !important;
+                backdrop-filter: blur(10px) !important;
+                -webkit-backdrop-filter: blur(10px) !important;
+                border: 1px solid rgba(148, 163, 184, 0.48) !important;
                 color: #0F172A !important;
+                box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05) !important;
+                transition: all 0.2s ease !important;
             }}
             button[kind="secondary"] *,
             button[kind="secondaryFormSubmit"] *,
@@ -526,17 +551,21 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool, is_logged_in: bool) -
             button[kind="secondary"]:hover,
             [data-testid="stDownloadButton"] button:hover,
             [data-testid="stBaseButton-secondary"]:hover {{
-                background-color: #F1F5F9 !important;
-                border-color: #94A3B8 !important;
+                background: rgba(241, 245, 249, 0.96) !important;
+                border-color: #60A5FA !important;
+                transform: translateY(-1px);
+                box-shadow: 0 6px 14px rgba(37, 99, 235, 0.12) !important;
             }}
             /* Primary buttons */
             button[kind="primary"],
             button[kind="primaryFormSubmit"],
             [data-testid="stBaseButton-primary"],
             [data-testid="stBaseButton-primaryFormSubmit"] {{
-                background-color: #1D4ED8 !important;
-                border: 1px solid #1E40AF !important;
+                background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%) !important;
+                border: 1px solid rgba(30, 64, 175, 0.7) !important;
                 color: #FFFFFF !important;
+                box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28) !important;
+                transition: all 0.2s ease !important;
             }}
             button[kind="primary"] *,
             button[kind="primaryFormSubmit"] *,
@@ -546,7 +575,9 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool, is_logged_in: bool) -
             }}
             button[kind="primary"]:hover,
             [data-testid="stBaseButton-primary"]:hover {{
-                background-color: #1E40AF !important;
+                background: linear-gradient(135deg, #1D4ED8 0%, #1E40AF 100%) !important;
+                transform: translateY(-1px);
+                box-shadow: 0 8px 20px rgba(37, 99, 235, 0.34) !important;
             }}
             /* Expanders */
             [data-testid="stExpander"],
@@ -555,27 +586,59 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool, is_logged_in: bool) -
             section[data-testid="stSidebar"] [data-testid="stExpander"],
             section[data-testid="stSidebar"] [data-testid="stExpander"] details,
             section[data-testid="stSidebar"] [data-testid="stExpander"] summary {{
-                background-color: #FFFFFF !important;
-                border-color: #CBD5E1 !important;
+                background: rgba(255, 255, 255, 0.76) !important;
+                backdrop-filter: blur(12px) !important;
+                -webkit-backdrop-filter: blur(12px) !important;
+                border-color: rgba(148, 163, 184, 0.42) !important;
                 color: #0F172A !important;
                 border-radius: 12px !important;
             }}
-            [data-testid="stExpander"] summary svg,
             [data-testid="stExpander"] summary span,
             [data-testid="stExpander"] summary p {{
                 color: #0F172A !important;
-                fill: #0F172A !important;
             }}
-            /* Alerts (info, warning, success, error) */
-            [data-testid="stAlert"] {{
-                background-color: #EFF6FF !important;
+            /* Alerts (info, warning, success, error) — fix inner stAlertContainer dark background! */
+            [data-testid="stAlert"],
+            section[data-testid="stSidebar"] [data-testid="stAlert"] {{
+                background: transparent !important;
+                border: none !important;
+            }}
+            [data-testid="stAlertContainer"],
+            [role="alert"],
+            section[data-testid="stSidebar"] [data-testid="stAlertContainer"],
+            section[data-testid="stSidebar"] [role="alert"] {{
+                background: rgba(239, 246, 255, 0.86) !important;
                 border: 1px solid #93C5FD !important;
+                border-radius: 12px !important;
+                backdrop-filter: blur(12px) !important;
+                -webkit-backdrop-filter: blur(12px) !important;
                 color: #0F172A !important;
             }}
-            [data-testid="stAlert"] * {{
+            [data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) {{
+                background: rgba(255, 251, 235, 0.90) !important;
+                border-color: #FCD34D !important;
+            }}
+            [data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {{
+                background: rgba(236, 253, 245, 0.90) !important;
+                border-color: #6EE7B7 !important;
+            }}
+            [data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) {{
+                background: rgba(254, 242, 242, 0.90) !important;
+                border-color: #FCA5A5 !important;
+            }}
+            [data-testid="stAlertContentInfo"],
+            [data-testid="stAlertContentWarning"],
+            [data-testid="stAlertContentSuccess"],
+            [data-testid="stAlertContentError"] {{
+                background: transparent !important;
+            }}
+            [data-testid="stAlert"] *,
+            [data-testid="stAlertContainer"] *,
+            [role="alert"] * {{
                 color: #0F172A !important;
             }}
-            [data-testid="stAlert"] code {{
+            [data-testid="stAlert"] code,
+            [data-testid="stAlertContainer"] code {{
                 background-color: #DBEAFE !important;
                 color: #1E3A8A !important;
             }}
@@ -588,14 +651,12 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool, is_logged_in: bool) -
             [data-baseweb="base-input"] > div,
             [data-baseweb="textarea"] > div,
             [data-baseweb="select"] > div {{
-                background-color: #FFFFFF !important;
-                border-color: #CBD5E1 !important;
+                background: rgba(255, 255, 255, 0.88) !important;
+                border-color: rgba(148, 163, 184, 0.52) !important;
                 color: #0F172A !important;
             }}
-            [data-baseweb="select"] span,
-            [data-baseweb="select"] svg {{
+            [data-baseweb="select"] span {{
                 color: #0F172A !important;
-                fill: #0F172A !important;
             }}
             /* Code chips */
             .stApp code,
@@ -616,50 +677,84 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool, is_logged_in: bool) -
             }}
             /* Radio & Checkbox labels */
             [data-testid="stCheckbox"] label p {{ white-space: normal !important; overflow: visible !important; text-overflow: unset !important; }}
+            /* Focus outlines (accessibility) */
+            button:focus, input:focus, select:focus, textarea:focus, [tabindex]:focus {{
+                outline: 3px solid #2563EB !important;
+                outline-offset: 2px !important;
+            }}
             .glass-hero {{
-                background: rgba(15, 23, 42, 0.92);
-                border-radius: 14px;
+                animation: fadeSlideUp 0.38s ease-out, glassGlow 6s ease-in-out infinite;
+                background: linear-gradient(135deg, rgba(15, 23, 42, 0.90), rgba(30, 58, 138, 0.88));
+                backdrop-filter: blur(18px);
+                -webkit-backdrop-filter: blur(18px);
+                border: 1px solid rgba(147, 197, 253, 0.42);
+                border-radius: 16px;
                 padding: 18px 22px;
                 color: #F8FAFC !important;
                 margin-bottom: 14px;
             }}
             .brand-showcase, .auth-panel-header {{
-                background: rgba(255, 255, 255, 0.94);
-                border: 1px solid #93C5FD;
-                border-radius: 16px;
-                padding: 22px 24px;
+                animation: fadeSlideUp 0.42s ease-out;
+                background: rgba(255, 255, 255, 0.72);
+                backdrop-filter: blur(20px);
+                -webkit-backdrop-filter: blur(20px);
+                border: 1px solid rgba(255, 255, 255, 0.90);
+                box-shadow: 0 14px 36px rgba(30, 58, 138, 0.10);
+                border-radius: 18px;
+                padding: 24px 26px;
                 margin-bottom: 14px;
                 color: #0F172A !important;
             }}
-            .brand-pill {{ display: inline-block; background: #DBEAFE; color: #1E40AF !important; font-size: 0.75rem; font-weight: 700; padding: 4px 12px; border-radius: 999px; margin-bottom: 10px; }}
+            .auth-panel-header {{ border-top: 4px solid #2563EB; }}
+            .brand-pill {{ display: inline-block; background: rgba(219, 234, 254, 0.90); border: 1px solid #93C5FD; color: #1E40AF !important; font-size: 0.75rem; font-weight: 700; padding: 4px 12px; border-radius: 999px; margin-bottom: 10px; }}
             .brand-headline {{ font-size: 1.65rem; font-weight: 800; color: #0F172A !important; margin-bottom: 8px; }}
             .brand-lead {{ font-size: 0.92rem; color: #334155 !important; margin-bottom: 14px; }}
-            .pricing-card {{ background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; color: #0F172A !important; }}
+            .pricing-card {{ background: rgba(255, 255, 255, 0.70); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(148, 163, 184, 0.36); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; color: #0F172A !important; transition: transform 0.2s ease, box-shadow 0.2s ease; }}
+            .pricing-card:hover {{ transform: translateY(-2px); box-shadow: 0 8px 20px rgba(37, 99, 235, 0.10); }}
             .pricing-card-paid {{ border-left: 4px solid #059669; }}
             .auth-panel-title {{ font-size: 1.20rem; font-weight: 700; color: #0F172A !important; }}
             .auth-panel-sub {{ font-size: 0.86rem; color: #334155 !important; }}
-            .terms-preview-box {{ background: #EFF6FF; border: 1px solid #93C5FD; border-left: 4px solid #1D4ED8; border-radius: 12px; padding: 14px 18px; margin-top: 10px; margin-bottom: 12px; font-size: 0.84rem; color: #0F172A !important; }}
-            .user-badge-box {{ background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; color: #0F172A !important; }}
-            .disclaimer-banner {{ background: rgba(239, 246, 255, 0.95); border: 1px solid #BFDBFE; border-left: 4px solid #1E40AF; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; color: #0F172A !important; }}
-            .client-banner {{ background: rgba(236, 253, 245, 0.95); border: 1px solid #A7F3D0; border-left: 4px solid #047857; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; color: #0F172A !important; }}
-            .high-risk-callout {{ background: rgba(254, 242, 242, 0.96); border: 1px solid #FECACA; border-left: 5px solid #DC2626; border-radius: 12px; padding: 14px 18px; margin-top: 14px; margin-bottom: 10px; color: #0F172A !important; }}
-            .high-risk-title {{ color: #991B1B !important; font-size: 0.84rem; font-weight: 700; text-transform: uppercase; }}
-            .high-risk-body {{ color: #0F172A !important; font-size: 0.95rem; }}
-            .telemetry-card {{ background: #F8FAFC; border: 1px solid #CBD5E1; border-left: 4px solid #1D4ED8; border-radius: 12px; padding: 16px 20px; margin-top: 10px; margin-bottom: 14px; color: #0F172A !important; }}
-            .kpi-card {{ background: rgba(255, 255, 255, 0.94); border: 1px solid #CBD5E1; border-top: 3px solid #1E40AF; border-radius: 14px; padding: {pad_card}; min-height: {card_h}; height: {card_h}; display: flex; flex-direction: column; justify-content: space-between; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06); }}
-            .kpi-card-warn {{ border-top-color: #B45309; }}
-            .kpi-card-danger {{ border-top-color: #B91C1C; }}
-            .kpi-label {{ color: #334155 !important; font-size: 0.80rem; font-weight: 700; text-transform: uppercase; white-space: nowrap; }}
-            .kpi-value {{ color: #0F172A !important; font-size: 1.65rem; font-weight: 700; white-space: nowrap; }}
+            .terms-preview-box {{ animation: fadeSlideUp 0.35s ease-out; background: rgba(239, 246, 255, 0.80); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid #93C5FD; border-left: 4px solid #1D4ED8; border-radius: 12px; padding: 14px 18px; margin-top: 10px; margin-bottom: 12px; font-size: 0.84rem; color: #0F172A !important; }}
+            .user-badge-box {{ animation: fadeSlideUp 0.35s ease-out; background: rgba(255, 255, 255, 0.76); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.90); box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; color: #0F172A !important; }}
+            .disclaimer-banner {{ animation: fadeSlideUp 0.4s ease-out; background: rgba(239, 246, 255, 0.76); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(147, 197, 253, 0.72); border-left: 4px solid #1E40AF; padding: 10px 14px; border-radius: 12px; margin-bottom: 14px; color: #0F172A !important; box-shadow: 0 4px 14px rgba(30, 64, 175, 0.06); }}
+            .client-banner {{ animation: fadeSlideUp 0.4s ease-out; background: rgba(236, 253, 245, 0.78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(110, 231, 183, 0.72); border-left: 4px solid #047857; padding: 10px 14px; border-radius: 12px; margin-bottom: 14px; color: #0F172A !important; box-shadow: 0 4px 14px rgba(4, 120, 87, 0.06); }}
+            .high-risk-callout {{ animation: fadeSlideUp 0.45s ease-out; background: linear-gradient(135deg, rgba(254, 242, 242, 0.82), rgba(255, 255, 255, 0.74)); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(252, 165, 165, 0.70); border-left: 5px solid #DC2626; border-radius: 14px; padding: 14px 18px; margin-top: 14px; margin-bottom: 10px; color: #0F172A !important; box-shadow: 0 8px 22px rgba(220, 38, 38, 0.08); }}
+            .high-risk-title {{ color: #991B1B !important; font-size: 0.84rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }}
+            .high-risk-body {{ color: #0F172A !important; font-size: 0.95rem; line-height: 1.5; }}
+            .telemetry-card {{ animation: fadeSlideUp 0.35s ease-out; background: rgba(255, 255, 255, 0.76); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.90); border-left: 4px solid #1D4ED8; border-radius: 14px; padding: 16px 20px; margin-top: 10px; margin-bottom: 14px; color: #0F172A !important; box-shadow: 0 8px 22px rgba(15, 23, 42, 0.07); }}
+            .kpi-card {{
+                animation: fadeSlideUp 0.45s ease-out;
+                background: rgba(255, 255, 255, 0.70);
+                backdrop-filter: blur(16px);
+                -webkit-backdrop-filter: blur(16px);
+                border: 1px solid rgba(255, 255, 255, 0.92);
+                border-top: 3px solid #2563EB;
+                border-radius: 16px;
+                padding: {pad_card};
+                min-height: {card_h};
+                height: {card_h};
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                margin-bottom: 12px;
+                box-shadow: 0 8px 24px rgba(30, 58, 138, 0.08);
+                transition: transform 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+            }}
+            .kpi-card:hover {{ transform: translateY(-4px); background: rgba(255, 255, 255, 0.88); box-shadow: 0 16px 32px rgba(37, 99, 235, 0.16); }}
+            .kpi-card-warn {{ border-top-color: #D97706; }}
+            .kpi-card-danger {{ border-top-color: #DC2626; }}
+            .kpi-label {{ color: #334155 !important; font-size: clamp(0.74rem, 0.9vw, 0.84rem); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }}
+            .kpi-value {{ color: #0F172A !important; font-size: clamp(1.35rem, 1.8vw, 1.82rem); font-weight: 700; line-height: 1.15; white-space: nowrap; }}
             .kpi-sub {{ color: #475569 !important; font-size: 0.76rem; white-space: nowrap; }}
-            .glass-section {{ background: rgba(255, 255, 255, 0.92); border: 1px solid #CBD5E1; border-radius: 12px; padding: 11px 16px; margin-top: 12px; margin-bottom: 10px; color: #0F172A !important; }}
-            .global-footer {{ background: rgba(255, 255, 255, 0.96); border: 1px solid #CBD5E1; border-radius: 12px; margin-top: 28px; padding: 14px 20px; font-size: 0.84rem; color: #0F172A !important; }}
+            .glass-section {{ animation: fadeSlideUp 0.4s ease-out; background: rgba(255, 255, 255, 0.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.90); border-radius: 12px; padding: 11px 16px; margin-top: 12px; margin-bottom: 10px; color: #0F172A !important; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05); }}
+            .global-footer {{ background: rgba(255, 255, 255, 0.76); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.90); border-radius: 14px; margin-top: 28px; padding: 14px 20px; font-size: 0.84rem; color: #0F172A !important; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06); }}
             .global-footer * {{ color: #0F172A !important; }}
             .global-footer-sub {{ color: #334155 !important; font-size: 0.81rem; margin-top: 3px; }}
             [data-testid="stDataFrame"] {{
-                border: 1px solid #CBD5E1;
-                border-radius: 10px;
+                border: 1px solid rgba(148, 163, 184, 0.42);
+                border-radius: 12px;
                 overflow: hidden;
+                box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
             }}
         </style>
         """
@@ -1593,15 +1688,6 @@ with st.sidebar:
 
     st.divider()
 
-    def _jump_to_upgrade():
-        if is_workspace_admin:
-            navigate_to_tab(ADMIN_TAB)
-        else:
-            navigate_to_tab("05 Privacy, Legal & Data Rights")
-        st.rerun()
-
-    render_data_source_sidebar(is_paid_tenant=is_paid_tenant, on_upgrade_click=_jump_to_upgrade)
-
     pending_nav = st.session_state.pop("_pending_nav_tab", None)
     if pending_nav in available_tabs:
         st.session_state["active_tab"] = pending_nav
@@ -1618,6 +1704,17 @@ with st.sidebar:
         key="sidebar_nav_radio",
         on_change=_on_sidebar_nav,
     )
+
+    st.divider()
+
+    def _jump_to_upgrade():
+        if is_workspace_admin:
+            navigate_to_tab(ADMIN_TAB)
+        else:
+            navigate_to_tab("05 Privacy, Legal & Data Rights")
+        st.rerun()
+
+    render_data_source_sidebar(is_paid_tenant=is_paid_tenant, on_upgrade_click=_jump_to_upgrade)
 
     with st.expander("⚙️ Display & Preferences", expanded=False):
         dark_glass = st.toggle("Dark Glass Theme", key="glass_theme_toggle")
@@ -1799,7 +1896,7 @@ if page == "01 Executive Portfolio":
         unsafe_allow_html=True,
     )
 
-    c_call, c_pdf = st.columns([3.3, 1.2])
+    c_call, c_pdf = st.columns([2.8, 1.4])
     with c_call:
         st.markdown(
             f"""
@@ -1831,7 +1928,7 @@ if page == "01 Executive Portfolio":
                 user_info=current_user,
             )
             st.download_button(
-                "📄 Download Executive Risk Memo (PDF)",
+                "📄 Download Risk Memo (PDF)",
                 data=pdf_bytes,
                 file_name=f"CR_EWIS_Risk_Memo_{org_id}_{latest_date}.pdf",
                 mime="application/pdf",
@@ -1850,7 +1947,7 @@ if page == "01 Executive Portfolio":
                 user_info=current_user,
             )
             st.download_button(
-                "📄 Download Executive Risk Memo (HTML)",
+                "📄 Download Risk Memo (HTML)",
                 data=html_bytes,
                 file_name=f"CR_EWIS_Risk_Memo_{org_id}_{latest_date}.html",
                 mime="text/html",
