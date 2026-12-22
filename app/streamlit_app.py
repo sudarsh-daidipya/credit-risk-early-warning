@@ -239,6 +239,13 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool, is_logged_in: bool) -
                 border: 1px solid rgba(148, 163, 184, 0.24) !important;
                 border-radius: 12px !important;
             }}
+            header[data-testid="stHeader"] {{
+                background: rgba(11, 17, 32, 0.88) !important;
+                backdrop-filter: blur(12px) !important;
+            }}
+            header[data-testid="stHeader"] * {{
+                color: #F8FAFC !important;
+            }}
             [data-testid="stCheckbox"] label p {{
                 white-space: normal !important;
                 overflow: visible !important;
@@ -441,8 +448,21 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool, is_logged_in: bool) -
                 color: #0F172A !important;
             }}
             .stApp {{
-                background: linear-gradient(135deg, #E0E7FF 0%, #F8FAFC 48%, #DBEAFE 100%);
+                color-scheme: light !important;
+                background: linear-gradient(135deg, #E0E7FF 0%, #F8FAFC 48%, #DBEAFE 100%) !important;
                 background-attachment: fixed;
+                color: #0F172A !important;
+            }}
+            header[data-testid="stHeader"] {{
+                background: rgba(248, 250, 252, 0.90) !important;
+                backdrop-filter: blur(12px) !important;
+                border-bottom: 1px solid rgba(148, 163, 184, 0.35) !important;
+            }}
+            header[data-testid="stHeader"] *,
+            header[data-testid="stHeader"] button,
+            header[data-testid="stHeader"] a {{
+                color: #0F172A !important;
+                fill: #0F172A !important;
             }}
             .block-container {{
                 padding-top: 1.75rem !important;
@@ -456,11 +476,145 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool, is_logged_in: bool) -
             [data-testid="stCaptionContainer"] {{
                 color: #0F172A !important;
             }}
-            section[data-testid="stSidebar"] {{
-                background: rgba(255, 255, 255, 0.88) !important;
-                border-right: 1px solid rgba(148, 163, 184, 0.45);
+            /* Keep hero, role pill & primary buttons light-on-dark */
+            .glass-hero, .glass-hero * {{
+                color: #F8FAFC !important;
             }}
-            section[data-testid="stSidebar"] * {{ color: #0F172A !important; }}
+            .glass-hero-title {{ font-size: 1.42rem; font-weight: 700; color: #FFFFFF !important; }}
+            .glass-hero-sub {{ font-size: 0.88rem; color: #E2E8F0 !important; margin-top: 4px; }}
+            .role-pill {{ display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; color: #FFFFFF !important; margin-top: 4px; }}
+            /* Sidebar light glass surface */
+            section[data-testid="stSidebar"] {{
+                background: rgba(255, 255, 255, 0.94) !important;
+                border-right: 1px solid #CBD5E1 !important;
+            }}
+            section[data-testid="stSidebar"] > div {{
+                background: transparent !important;
+            }}
+            section[data-testid="stSidebar"] h1,
+            section[data-testid="stSidebar"] h2,
+            section[data-testid="stSidebar"] h3,
+            section[data-testid="stSidebar"] p,
+            section[data-testid="stSidebar"] label,
+            section[data-testid="stSidebar"] span,
+            section[data-testid="stSidebar"] div[data-testid="stCaptionContainer"] {{
+                color: #0F172A !important;
+            }}
+            /* Keep role pill white text inside sidebar */
+            section[data-testid="stSidebar"] .role-pill {{
+                color: #FFFFFF !important;
+            }}
+            /* Buttons (secondary & download & form submit) */
+            button[kind="secondary"],
+            button[kind="secondaryFormSubmit"],
+            [data-testid="stDownloadButton"] button,
+            [data-testid="stBaseButton-secondary"],
+            [data-testid="stBaseButton-secondaryFormSubmit"],
+            section[data-testid="stSidebar"] button[kind="secondary"],
+            section[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] {{
+                background-color: #FFFFFF !important;
+                border: 1px solid #CBD5E1 !important;
+                color: #0F172A !important;
+            }}
+            button[kind="secondary"] *,
+            button[kind="secondaryFormSubmit"] *,
+            [data-testid="stDownloadButton"] button *,
+            [data-testid="stBaseButton-secondary"] *,
+            [data-testid="stBaseButton-secondaryFormSubmit"] * {{
+                color: #0F172A !important;
+            }}
+            button[kind="secondary"]:hover,
+            [data-testid="stDownloadButton"] button:hover,
+            [data-testid="stBaseButton-secondary"]:hover {{
+                background-color: #F1F5F9 !important;
+                border-color: #94A3B8 !important;
+            }}
+            /* Primary buttons */
+            button[kind="primary"],
+            button[kind="primaryFormSubmit"],
+            [data-testid="stBaseButton-primary"],
+            [data-testid="stBaseButton-primaryFormSubmit"] {{
+                background-color: #1D4ED8 !important;
+                border: 1px solid #1E40AF !important;
+                color: #FFFFFF !important;
+            }}
+            button[kind="primary"] *,
+            button[kind="primaryFormSubmit"] *,
+            [data-testid="stBaseButton-primary"] *,
+            [data-testid="stBaseButton-primaryFormSubmit"] * {{
+                color: #FFFFFF !important;
+            }}
+            button[kind="primary"]:hover,
+            [data-testid="stBaseButton-primary"]:hover {{
+                background-color: #1E40AF !important;
+            }}
+            /* Expanders */
+            [data-testid="stExpander"],
+            [data-testid="stExpander"] details,
+            [data-testid="stExpander"] summary,
+            section[data-testid="stSidebar"] [data-testid="stExpander"],
+            section[data-testid="stSidebar"] [data-testid="stExpander"] details,
+            section[data-testid="stSidebar"] [data-testid="stExpander"] summary {{
+                background-color: #FFFFFF !important;
+                border-color: #CBD5E1 !important;
+                color: #0F172A !important;
+                border-radius: 12px !important;
+            }}
+            [data-testid="stExpander"] summary svg,
+            [data-testid="stExpander"] summary span,
+            [data-testid="stExpander"] summary p {{
+                color: #0F172A !important;
+                fill: #0F172A !important;
+            }}
+            /* Alerts (info, warning, success, error) */
+            [data-testid="stAlert"] {{
+                background-color: #EFF6FF !important;
+                border: 1px solid #93C5FD !important;
+                color: #0F172A !important;
+            }}
+            [data-testid="stAlert"] * {{
+                color: #0F172A !important;
+            }}
+            [data-testid="stAlert"] code {{
+                background-color: #DBEAFE !important;
+                color: #1E3A8A !important;
+            }}
+            /* Inputs, Textareas, Selectboxes, Multiselects */
+            .stApp input,
+            .stApp textarea,
+            section[data-testid="stSidebar"] input,
+            section[data-testid="stSidebar"] textarea,
+            [data-baseweb="input"] > div,
+            [data-baseweb="base-input"] > div,
+            [data-baseweb="textarea"] > div,
+            [data-baseweb="select"] > div {{
+                background-color: #FFFFFF !important;
+                border-color: #CBD5E1 !important;
+                color: #0F172A !important;
+            }}
+            [data-baseweb="select"] span,
+            [data-baseweb="select"] svg {{
+                color: #0F172A !important;
+                fill: #0F172A !important;
+            }}
+            /* Code chips */
+            .stApp code,
+            section[data-testid="stSidebar"] code,
+            .global-footer code {{
+                background-color: #E2E8F0 !important;
+                color: #0F172A !important;
+                border: 1px solid #CBD5E1 !important;
+                border-radius: 5px !important;
+                padding: 1px 5px !important;
+            }}
+            /* Tabs */
+            [data-baseweb="tab-list"] button {{
+                color: #334155 !important;
+            }}
+            [data-baseweb="tab-list"] button[aria-selected="true"] {{
+                color: #1D4ED8 !important;
+            }}
+            /* Radio & Checkbox labels */
             [data-testid="stCheckbox"] label p {{ white-space: normal !important; overflow: visible !important; text-overflow: unset !important; }}
             .glass-hero {{
                 background: rgba(15, 23, 42, 0.92);
@@ -469,54 +623,78 @@ def apply_glass_theme(dark_mode: bool, compact_mode: bool, is_logged_in: bool) -
                 color: #F8FAFC !important;
                 margin-bottom: 14px;
             }}
-            .glass-hero-title {{ font-size: 1.42rem; font-weight: 700; color: #FFFFFF !important; }}
-            .glass-hero-sub {{ font-size: 0.88rem; color: #E2E8F0 !important; margin-top: 4px; }}
             .brand-showcase, .auth-panel-header {{
                 background: rgba(255, 255, 255, 0.94);
                 border: 1px solid #93C5FD;
                 border-radius: 16px;
                 padding: 22px 24px;
                 margin-bottom: 14px;
+                color: #0F172A !important;
             }}
             .brand-pill {{ display: inline-block; background: #DBEAFE; color: #1E40AF !important; font-size: 0.75rem; font-weight: 700; padding: 4px 12px; border-radius: 999px; margin-bottom: 10px; }}
             .brand-headline {{ font-size: 1.65rem; font-weight: 800; color: #0F172A !important; margin-bottom: 8px; }}
             .brand-lead {{ font-size: 0.92rem; color: #334155 !important; margin-bottom: 14px; }}
-            .pricing-card {{ background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }}
+            .pricing-card {{ background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; color: #0F172A !important; }}
             .pricing-card-paid {{ border-left: 4px solid #059669; }}
             .auth-panel-title {{ font-size: 1.20rem; font-weight: 700; color: #0F172A !important; }}
             .auth-panel-sub {{ font-size: 0.86rem; color: #334155 !important; }}
-            .terms-preview-box {{ background: #EFF6FF; border: 1px solid #93C5FD; border-left: 4px solid #1D4ED8; border-radius: 12px; padding: 14px 18px; margin-top: 10px; margin-bottom: 12px; font-size: 0.84rem; }}
-            .user-badge-box {{ background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }}
-            .role-pill {{ display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; color: #FFFFFF !important; margin-top: 4px; }}
-            .disclaimer-banner {{ background: rgba(239, 246, 255, 0.92); border-left: 4px solid #1E40AF; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; }}
-            .client-banner {{ background: rgba(236, 253, 245, 0.92); border-left: 4px solid #047857; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; }}
-            .high-risk-callout {{ background: rgba(254, 242, 242, 0.94); border-left: 5px solid #DC2626; border-radius: 12px; padding: 14px 18px; margin-top: 14px; margin-bottom: 10px; }}
+            .terms-preview-box {{ background: #EFF6FF; border: 1px solid #93C5FD; border-left: 4px solid #1D4ED8; border-radius: 12px; padding: 14px 18px; margin-top: 10px; margin-bottom: 12px; font-size: 0.84rem; color: #0F172A !important; }}
+            .user-badge-box {{ background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; color: #0F172A !important; }}
+            .disclaimer-banner {{ background: rgba(239, 246, 255, 0.95); border: 1px solid #BFDBFE; border-left: 4px solid #1E40AF; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; color: #0F172A !important; }}
+            .client-banner {{ background: rgba(236, 253, 245, 0.95); border: 1px solid #A7F3D0; border-left: 4px solid #047857; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; color: #0F172A !important; }}
+            .high-risk-callout {{ background: rgba(254, 242, 242, 0.96); border: 1px solid #FECACA; border-left: 5px solid #DC2626; border-radius: 12px; padding: 14px 18px; margin-top: 14px; margin-bottom: 10px; color: #0F172A !important; }}
             .high-risk-title {{ color: #991B1B !important; font-size: 0.84rem; font-weight: 700; text-transform: uppercase; }}
             .high-risk-body {{ color: #0F172A !important; font-size: 0.95rem; }}
-            .telemetry-card {{ background: #F8FAFC; border-left: 4px solid #1D4ED8; border-radius: 12px; padding: 16px 20px; margin-top: 10px; margin-bottom: 14px; }}
-            .kpi-card {{ background: rgba(255, 255, 255, 0.90); border: 1px solid #CBD5E1; border-top: 3px solid #1E40AF; border-radius: 14px; padding: {pad_card}; min-height: {card_h}; height: {card_h}; display: flex; flex-direction: column; justify-content: space-between; margin-bottom: 12px; }}
+            .telemetry-card {{ background: #F8FAFC; border: 1px solid #CBD5E1; border-left: 4px solid #1D4ED8; border-radius: 12px; padding: 16px 20px; margin-top: 10px; margin-bottom: 14px; color: #0F172A !important; }}
+            .kpi-card {{ background: rgba(255, 255, 255, 0.94); border: 1px solid #CBD5E1; border-top: 3px solid #1E40AF; border-radius: 14px; padding: {pad_card}; min-height: {card_h}; height: {card_h}; display: flex; flex-direction: column; justify-content: space-between; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06); }}
             .kpi-card-warn {{ border-top-color: #B45309; }}
             .kpi-card-danger {{ border-top-color: #B91C1C; }}
             .kpi-label {{ color: #334155 !important; font-size: 0.80rem; font-weight: 700; text-transform: uppercase; white-space: nowrap; }}
             .kpi-value {{ color: #0F172A !important; font-size: 1.65rem; font-weight: 700; white-space: nowrap; }}
             .kpi-sub {{ color: #475569 !important; font-size: 0.76rem; white-space: nowrap; }}
-            .glass-section {{ background: rgba(255, 255, 255, 0.88); border: 1px solid #CBD5E1; border-radius: 12px; padding: 11px 16px; margin-top: 12px; margin-bottom: 10px; }}
-            .global-footer {{ background: rgba(255, 255, 255, 0.92); border: 1px solid #CBD5E1; border-radius: 12px; margin-top: 28px; padding: 14px 20px; font-size: 0.84rem; }}
+            .glass-section {{ background: rgba(255, 255, 255, 0.92); border: 1px solid #CBD5E1; border-radius: 12px; padding: 11px 16px; margin-top: 12px; margin-bottom: 10px; color: #0F172A !important; }}
+            .global-footer {{ background: rgba(255, 255, 255, 0.96); border: 1px solid #CBD5E1; border-radius: 12px; margin-top: 28px; padding: 14px 20px; font-size: 0.84rem; color: #0F172A !important; }}
+            .global-footer * {{ color: #0F172A !important; }}
             .global-footer-sub {{ color: #334155 !important; font-size: 0.81rem; margin-top: 3px; }}
+            [data-testid="stDataFrame"] {{
+                border: 1px solid #CBD5E1;
+                border-radius: 10px;
+                overflow: hidden;
+            }}
         </style>
         """
     st.markdown(css, unsafe_allow_html=True)
 
 
+def _apply_plotly_theme(fig, dark_mode: bool) -> None:
+    """Ensures crisp axis ticks, titles, bar labels, and legends in both Dark and Light Glass modes."""
+    fg = "#F8FAFC" if dark_mode else "#0F172A"
+    grid = "rgba(148, 163, 184, 0.22)" if dark_mode else "rgba(100, 116, 139, 0.25)"
+    fig.update_layout(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(color=fg),
+        legend=dict(font=dict(color=fg)),
+        xaxis=dict(tickfont=dict(color=fg), title_font=dict(color=fg), gridcolor=grid),
+        yaxis=dict(tickfont=dict(color=fg), title_font=dict(color=fg), gridcolor=grid),
+    )
+    fig.update_traces(textfont=dict(color=fg))
+
+
+def _theme_mode_label(dark_mode: bool) -> str:
+    return "Dark Glass UI" if dark_mode else "Light Glass UI"
+
+
 def render_global_footer(is_authenticated: bool) -> None:
     """Renders the single unified global footer at the very bottom of every page."""
+    mode_lbl = _theme_mode_label(bool(st.session_state.get("glass_theme_toggle", True)))
     f_left, f_right = st.columns([4.4, 1.1])
     with f_left:
         st.markdown(
-            """
+            f"""
             <div class="global-footer" role="contentinfo">
                 <div><strong>© 2026 CR-EWIS Analytics Platform. All Rights Reserved.</strong></div>
-                <div class="global-footer-sub">Maintained by Sudarsh Daidipya (Data & Business Analyst, Navi Mumbai, India) | Governance & Privacy Desk: <code>sudarshdaidipya@gmail.com</code> | Release: <strong>v1.2 (Dark Glass UI)</strong></div>
+                <div class="global-footer-sub">Maintained by Sudarsh Daidipya (Data & Business Analyst, Navi Mumbai, India) | Governance & Privacy Desk: <code>sudarshdaidipya@gmail.com</code> | Release: <strong>v1.2 ({mode_lbl})</strong></div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1110,8 +1288,15 @@ if st.session_state.get("scroll_to_top", False):
     )
     st.session_state["scroll_to_top"] = False
 
+if "glass_theme_toggle" not in st.session_state:
+    try:
+        sys_theme = getattr(getattr(st.context, "theme", None), "type", None)
+        st.session_state["glass_theme_toggle"] = (sys_theme != "light")
+    except Exception:
+        st.session_state["glass_theme_toggle"] = True
+
 is_logged_in = st.session_state.auth_user is not None and st.session_state.adult_21_verified
-dark_glass = st.session_state.get("glass_theme_toggle", True)
+dark_glass = bool(st.session_state.get("glass_theme_toggle", True))
 compact_cards = st.session_state.get("compact_density_toggle", False)
 apply_glass_theme(dark_glass, compact_cards, is_logged_in=is_logged_in)
 
@@ -1435,7 +1620,13 @@ with st.sidebar:
     )
 
     with st.expander("⚙️ Display & Preferences", expanded=False):
-        dark_glass = st.toggle("Dark Glass Theme", value=True, key="glass_theme_toggle")
+        dark_glass = st.toggle("Dark Glass Theme", key="glass_theme_toggle")
+        try:
+            _ctx_theme = getattr(getattr(st.context, "theme", None), "type", None)
+            if (_ctx_theme == "dark" and not dark_glass) or (_ctx_theme == "light" and dark_glass):
+                st.caption("Tip: For matching table colors, also switch **⋮ → Settings → Theme**.")
+        except Exception:
+            pass
         compact_cards = st.toggle("Compact Card Density", value=False, key="compact_density_toggle")
         currency_unit = st.selectbox(
             "Exposure Display Unit",
@@ -1698,8 +1889,9 @@ if page == "01 Executive Portfolio":
                     template=chart_template,
                 )
                 fig_b.update_traces(texttemplate="₹%{text:.1f}L", textposition="outside")
-                fig_b.update_layout(showlegend=False, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin=dict(t=24, b=10, l=10, r=10), yaxis_title="₹ Lakhs", xaxis_title="")
-                st.plotly_chart(fig_b, width="stretch")
+                fig_b.update_layout(showlegend=False, margin=dict(t=24, b=10, l=10, r=10), yaxis_title="₹ Lakhs", xaxis_title="")
+                _apply_plotly_theme(fig_b, dark_glass)
+                st.plotly_chart(fig_b, width="stretch", theme=None)
             else:
                 st.bar_chart(chart_b.set_index("dpd_bucket")["Exposure_Lakhs"], color="#3B82F6")
         st.dataframe(bucket_summary, width="stretch", hide_index=True)
@@ -1718,8 +1910,9 @@ if page == "01 Executive Portfolio":
                     barmode="group",
                     template=chart_template,
                 )
-                fig_r.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin=dict(t=24, b=10, l=10, r=10), yaxis_title="₹ Lakhs", xaxis_title="")
-                st.plotly_chart(fig_r, width="stretch")
+                fig_r.update_layout(margin=dict(t=24, b=10, l=10, r=10), yaxis_title="₹ Lakhs", xaxis_title="")
+                _apply_plotly_theme(fig_r, dark_glass)
+                st.plotly_chart(fig_r, width="stretch", theme=None)
             else:
                 st.bar_chart(chart_r.groupby("region")["PAR30_Lakhs"].sum(), color="#F59E0B")
         st.dataframe(prod_reg, width="stretch", hide_index=True)
@@ -1867,15 +2060,14 @@ elif page == "03 Predictive PD Scores":
             fig_pd.update_traces(textposition="outside")
             fig_pd.update_layout(
                 showlegend=False,
-                paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="rgba(0,0,0,0)",
                 margin=dict(t=24, b=10, l=10, r=10),
                 xaxis_title="",
                 yaxis_title="Loan Count",
                 xaxis=dict(categoryorder="array", categoryarray=PD_BAND_ORDER),
                 yaxis=dict(range=[0, max_cnt * 1.18], rangemode="nonnegative"),
             )
-            st.plotly_chart(fig_pd, width="stretch")
+            _apply_plotly_theme(fig_pd, dark_glass)
+            st.plotly_chart(fig_pd, width="stretch", theme=None)
         else:
             st.bar_chart(band_counts.set_index("Risk Band")["Loan Count"], color="#3B82F6")
 
