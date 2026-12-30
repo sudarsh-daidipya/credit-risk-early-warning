@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CR-EWIS v2.0 | analytics.sudarsh — Credit Risk &amp; Early Warning Intelligence</title>
-  <meta name="description" content="CR-EWIS v2.0 — 100% synthetic credit risk, loan portfolio KPI, Early Warning Signal (EWS-001..008), and 30-day forward PD analytics portal federated with KAASHVERSE.SUDARSH." />
+  <title>CR-EWIS v2.0 | Credit Risk &amp; Early Warning Intelligence</title>
+  <meta name="description" content="CR-EWIS v2.0 — Credit Risk, Loan Portfolio KPI, Early Warning Signal (EWS-001 to EWS-008), and 30-day forward PD analytics platform." />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="stylesheet" href="./tokens.css?v=2" />
   <link rel="stylesheet" href="./styles.css?v=2" />
@@ -14,7 +14,7 @@
     <div class="nav-inner">
       <a class="brand" href="#overview" data-nav="overview">
         <span class="brand-dot" aria-hidden="true"></span>
-        <span>CR-EWIS<span class="brand-tld">.sudarsh</span></span>
+        <span>CR-EWIS<span class="brand-tld"> v2.0</span></span>
       </a>
       <nav class="nav-links" aria-label="CR-EWIS primary navigation">
         <button class="nav-btn active" type="button" data-nav="overview">Overview</button>
@@ -37,36 +37,37 @@
     <!-- OVERVIEW -->
     <section class="view-panel active" id="view-overview" aria-label="Product overview">
       <div class="hero">
-        <span class="eyebrow">analytics.sudarsh &bull; Kaashverse v2.0 Architecture &bull; Rs 0 Stack</span>
+        <span class="eyebrow">CR-EWIS v2.0 &bull; Credit Risk &amp; Early Warning Platform</span>
         <h1>Credit Risk, Loan Portfolio &amp; Early Warning Intelligence</h1>
         <p class="muted" style="max-width:740px;">
-          Rebuilt on the exact <strong>KAASHVERSE.SUDARSH</strong> stack: zero-build Cloudflare Pages frontend,
-          FastAPI REST backend on Render Free (Singapore), persistent Neon Serverless PostgreSQL,
-          automated GitHub Actions CI + 6-hour health monitoring, and fail-closed security defaults.
+          End-to-end credit risk analytics built for Indian banks, NBFCs, and digital lenders.
+          Monitor delinquency buckets (<strong>RBI SMA-0/1/2 &amp; NPA</strong>), triage
+          <strong>EWS-001 to EWS-008</strong> alerts, run <strong>30-day forward PD stress tests</strong>,
+          and validate custom loan snapshots safely in volatile RAM.
         </p>
         <div class="btn-row">
-          <button class="btn btn-primary" type="button" data-nav="portfolio">Explore Live Portfolio KPIs</button>
+          <button class="btn btn-primary" type="button" data-nav="portfolio">Explore Portfolio KPIs</button>
           <button class="btn" type="button" data-nav="ews">Open EWS Workbench</button>
           <button class="btn" type="button" data-nav="analyzer">Score Custom CSV in RAM</button>
-          <a class="btn" href="https://kaashverse-portal.pages.dev/" target="_blank" rel="noopener noreferrer">Back to Kaashverse Portal</a>
+          <button class="btn" type="button" data-nav="pricing">View Plans &amp; Pricing</button>
         </div>
       </div>
 
       <div class="grid grid-3">
         <article class="glass-card">
-          <span class="eyebrow">Layer 1 &bull; Frontend</span>
-          <h3>Cloudflare Pages Static Portal</h3>
-          <p class="muted">Zero-build HTML/CSS/JS with strict CSP, HSTS, <code>X-Frame-Options: DENY</code>, real <code>404.html</code>, and Kaashverse cosmic dark tokens.</p>
+          <span class="eyebrow">Capability 1 &bull; Portfolio KPIs</span>
+          <h3>Delinquency &amp; PAR Monitoring</h3>
+          <p class="muted">Track Outstanding Principal, Overdue Amount, PAR 1+/30/90, Expected Loss (45% LGD), and product/region roll-up views across RBI SMA-0, SMA-1, SMA-2, and 90+ NPA buckets.</p>
         </article>
         <article class="glass-card">
-          <span class="eyebrow">Layer 2 &bull; Backend API</span>
-          <h3>FastAPI on Render Free (SG)</h3>
-          <p class="muted">DB-free <code>/livez</code> probe, deep <code>/health</code> check, prod <code>/docs</code> disabled, HMAC sessions, persistent login rate-limits, and Razorpay webhook guard.</p>
+          <span class="eyebrow">Capability 2 &bull; Early Warning</span>
+          <h3>EWS-001 to EWS-008 Triage</h3>
+          <p class="muted">Surface high-risk accounts early with transparent severity tags (HIGH, MEDIUM, DATA-QUALITY-HOLD), bounce/overdue triggers, and tenant-isolated analyst dispositions.</p>
         </article>
         <article class="glass-card">
-          <span class="eyebrow">Layer 3 &bull; Database</span>
-          <h3>Neon Serverless PostgreSQL</h3>
-          <p class="muted">Persistent multi-tenant schema for workspaces, RBAC users, payment approvals, EWS dispositions, and privacy erasure tickets (SQLite in dev/CI).</p>
+          <span class="eyebrow">Capability 3 &bull; PD &amp; Governance</span>
+          <h3>Forward PD, Stress Tests &amp; RBAC</h3>
+          <p class="muted">Score eligible <code>&lt;30 DPD</code> loans for 30-day forward default risk (<code>UAT-009</code>), simulate macro PD shocks, and enforce tenant isolation with role-based access control.</p>
         </article>
       </div>
 
@@ -253,7 +254,7 @@
   </main>
 
   <footer class="site-footer">
-    &copy; 2026 Sudarsh Daidipya &bull; CR-EWIS v2.0 (<code>analytics.sudarsh</code>) &bull; Built on the KAASHVERSE.SUDARSH Rs 0 Stack &bull; 100% Synthetic Demo Data
+    &copy; 2026 CR-EWIS &bull; Credit Risk, Loan Portfolio &amp; Early Warning Intelligence &bull; 100% Synthetic Demo Data
   </footer>
 
   <script src="./config.js"></script>
