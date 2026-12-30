@@ -5,17 +5,24 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  overflow-x: clip;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
   font-family: var(--kv-font-sans);
   color: var(--kv-text-primary);
-  background:
+  background-color: var(--kv-bg-void);
+  background-image:
     radial-gradient(ellipse 80% 50% at 15% -10%, rgba(129, 140, 248, 0.20), transparent 60%),
-    radial-gradient(ellipse 70% 45% at 88% 8%, rgba(34, 211, 238, 0.12), transparent 55%),
-    var(--kv-bg-void);
+    radial-gradient(ellipse 70% 45% at 88% 8%, rgba(34, 211, 238, 0.12), transparent 55%);
+  background-attachment: fixed;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
@@ -41,23 +48,26 @@ a {
   backdrop-filter: blur(14px);
   background: rgba(6, 8, 15, 0.84);
   border-bottom: 1px solid var(--kv-border-subtle);
+  overflow: hidden;
+  flex-shrink: 0;
 }
 
 .site-header::after {
   content: "";
   position: absolute;
   left: 0;
-  bottom: -1px;
+  bottom: 0;
   width: 34%;
   height: 1.5px;
   pointer-events: none;
   background: linear-gradient(90deg, transparent, var(--kv-accent-cyan), var(--kv-accent-indigo), transparent);
   opacity: 0.72;
+  will-change: transform;
   animation: scan-sweep 9s ease-in-out infinite;
 }
 
 @keyframes scan-sweep {
-  0% { transform: translateX(-120%); }
+  0% { transform: translateX(-110%); }
   50% { transform: translateX(300%); }
   100% { transform: translateX(300%); }
 }
@@ -124,9 +134,11 @@ a {
 }
 
 .container {
+  width: 100%;
   max-width: var(--kv-max-width);
   margin: 0 auto;
   padding: 1.5rem 1.25rem 3.5rem;
+  flex: 1 0 auto;
 }
 
 .disclaimer-banner {
@@ -487,6 +499,7 @@ tr:last-child td {
   text-align: center;
   font-size: 0.8rem;
   color: var(--kv-text-muted);
+  flex-shrink: 0;
 }
 
 @media (max-width: 720px) {
