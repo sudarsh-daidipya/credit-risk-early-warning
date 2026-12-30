@@ -1,0 +1,50 @@
+name: CR-EWIS Health Monitor
+
+on:
+  schedule:
+    # Runs every 6 hours (matches Kaashverse Rs 0 monitoring budget)
+    - cron: "37 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-smoke-monitor:
+    name: Live API & Web Smoke Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Smoke check Render API & Cloudflare Pages Web
+        shell: bash
+        env:
+          API_BASE: ${{ vars.CREWIS_API_URL || 'https://crewis-api.onrender.com' }}
+          WEB_BASE: ${{ vars.CREWIS_WEB_URL || 'https://crewis-analytics.pages.dev' }}
+        run: |
+          set -euo pipefail
+          echo "1) API /livez (DB-free liveness)"
+          live_code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 "${API_BASE}/livez")
+          echo "  /livez -> HTTP ${live_code}"
+          test "$live_code" -eq 200
+
+          echo "2) API /health (DB connectivity, cold-start tolerant)"
+          for attempt in 1 2; do
+            health_body=$(curl -sS --max-time 60 -w "\n%{http_code}" "${API_BASE}/health" || true)
+            health_code=$(echo "$health_body" | tail -n1)
+            echo "  attempt ${attempt}: HTTP ${health_code}"
+            if [ "${health_code}" = "200" ]; then break; fi
+            sleep 10
+          done
+          test "$(echo "$health_body" | tail -n1)" -eq 200
+          echo "$health_body" | grep -q '"status":"healthy"'
+
+          echo "3) Fail-closed checks"
+          test "$(curl -sS -o /dev/null -w "%{http_code}" --max-time 30 "${API_BASE}/api/v1/admin/workspace")" -eq 401
+          test "$(curl -sS -o /dev/null -w "%{http_code}" --max-time 30 "${API_BASE}/api/v1/owner/overview")" -eq 401
+          test "$(curl -sS -o /dev/null -w "%{http_code}" --max-time 30 "${API_BASE}/docs")" -eq 404
+
+          echo "4) Web portal & security headers"
+          headers=$(curl -sS -D - -o /dev/null --max-time 20 "${WEB_BASE}/")
+          echo "$headers" | head -n1 | grep -q "200"
+          echo "$headers" | grep -iq "^strict-transport-security:"
+          echo "$headers" | grep -iq "^x-frame-options: DENY"
+          echo "CR-EWIS MONITOR PASSED"

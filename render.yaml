@@ -1,0 +1,42 @@
+# Render Free Blueprint for CR-EWIS v2.0 (Rs 0 strictly, zero committed secrets)
+services:
+  - type: web
+    name: crewis-api
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r services/api/requirements.txt
+    startCommand: PYTHONPATH=. uvicorn services.api.app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /livez
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: CREWIS_ENV
+        value: production
+      - key: CORS_ORIGINS
+        value: https://crewis-analytics.pages.dev,https://kaashverse-portal.pages.dev
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: PLATFORM_OWNER_EMAIL
+        sync: false
+      - key: PLATFORM_OWNER_PHONE
+        sync: false
+      - key: PLATFORM_OWNER_PASSWORD
+        sync: false
+      - key: PLATFORM_OWNER_NAME
+        value: Sudarsh Daidipya
+      - key: RAZORPAY_MODE
+        value: test
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_BOT_USERNAME
+        sync: false

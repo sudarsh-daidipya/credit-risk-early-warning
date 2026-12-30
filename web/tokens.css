@@ -1,0 +1,35 @@
+/* KAASHVERSE.SUDARSH — Dark-First Cosmic Design Tokens (Shared for CR-EWIS v2.0) */
+:root {
+  --kv-bg-void: #06080f;
+  --kv-bg-surface: #0d111c;
+  --kv-bg-elevated: #131929;
+  --kv-bg-glass: rgba(15, 21, 36, 0.72);
+
+  --kv-border-subtle: rgba(148, 163, 184, 0.14);
+  --kv-border-active: rgba(129, 140, 248, 0.45);
+
+  --kv-text-primary: #eef2ff;
+  --kv-text-secondary: #a5b4fc;
+  --kv-text-muted: #94a3b8;
+
+  --kv-accent-indigo: #818cf8;
+  --kv-accent-cyan: #22d3ee;
+  --kv-accent-amber: #fbbf24;
+  --kv-accent-rose: #fb7185;
+  --kv-accent-emerald: #34d399;
+
+  --kv-status-healthy: #34d399;
+  --kv-status-degraded: #fbbf24;
+  --kv-status-offline: #fb7185;
+
+  --kv-font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --kv-font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+
+  --kv-radius-sm: 8px;
+  --kv-radius-md: 14px;
+  --kv-radius-lg: 20px;
+  --kv-radius-pill: 999px;
+  --kv-shadow-card: 0 12px 36px rgba(0, 0, 0, 0.35);
+  --kv-shadow-glow: 0 0 36px rgba(129, 140, 248, 0.16);
+  --kv-max-width: 1180px;
+}

@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CR-EWIS v2.0 | analytics.sudarsh — Credit Risk &amp; Early Warning Intelligence</title>
+  <meta name="description" content="CR-EWIS v2.0 — 100% synthetic credit risk, loan portfolio KPI, Early Warning Signal (EWS-001..008), and 30-day forward PD analytics portal federated with KAASHVERSE.SUDARSH." />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./tokens.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-inner">
+      <a class="brand" href="#overview" data-nav="overview">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>CR-EWIS<span class="brand-tld">.sudarsh</span></span>
+      </a>
+      <nav class="nav-links" aria-label="CR-EWIS primary navigation">
+        <button class="nav-btn active" type="button" data-nav="overview">Overview</button>
+        <button class="nav-btn" type="button" data-nav="portfolio">Portfolio</button>
+        <button class="nav-btn" type="button" data-nav="ews">EWS Alerts</button>
+        <button class="nav-btn" type="button" data-nav="analyzer">CSV Analyzer</button>
+        <button class="nav-btn" type="button" data-nav="pricing">Pricing</button>
+        <button class="nav-btn" type="button" data-nav="workspace" id="nav-workspace-btn">Login / Console</button>
+        <button class="nav-btn" type="button" data-nav="privacy">Governance</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="disclaimer-banner" role="note" aria-label="Synthetic data disclaimer">
+      <span><strong>Synthetic Data &amp; Decision-Support Only:</strong> 100% fictional portfolio data (<code>SEED=42</code>). Mandatory human review before any lending or collections action.</span>
+      <span class="status-pill" id="api-status-pill">API: Checking...</span>
+    </div>
+
+    <!-- OVERVIEW -->
+    <section class="view-panel active" id="view-overview" aria-label="Product overview">
+      <div class="hero">
+        <span class="eyebrow">analytics.sudarsh &bull; Kaashverse v2.0 Architecture &bull; Rs 0 Stack</span>
+        <h1>Credit Risk, Loan Portfolio &amp; Early Warning Intelligence</h1>
+        <p class="muted" style="max-width:740px;">
+          Rebuilt on the exact <strong>KAASHVERSE.SUDARSH</strong> stack: zero-build Cloudflare Pages frontend,
+          FastAPI REST backend on Render Free (Singapore), persistent Neon Serverless PostgreSQL,
+          automated GitHub Actions CI + 6-hour health monitoring, and fail-closed security defaults.
+        </p>
+        <div class="btn-row">
+          <button class="btn btn-primary" type="button" data-nav="portfolio">Explore Live Portfolio KPIs</button>
+          <button class="btn" type="button" data-nav="ews">Open EWS Workbench</button>
+          <button class="btn" type="button" data-nav="analyzer">Score Custom CSV in RAM</button>
+          <a class="btn" href="https://kaashverse-portal.pages.dev/" target="_blank" rel="noopener noreferrer">Back to Kaashverse Portal</a>
+        </div>
+      </div>
+
+      <div class="grid grid-3">
+        <article class="glass-card">
+          <span class="eyebrow">Layer 1 &bull; Frontend</span>
+          <h3>Cloudflare Pages Static Portal</h3>
+          <p class="muted">Zero-build HTML/CSS/JS with strict CSP, HSTS, <code>X-Frame-Options: DENY</code>, real <code>404.html</code>, and Kaashverse cosmic dark tokens.</p>
+        </article>
+        <article class="glass-card">
+          <span class="eyebrow">Layer 2 &bull; Backend API</span>
+          <h3>FastAPI on Render Free (SG)</h3>
+          <p class="muted">DB-free <code>/livez</code> probe, deep <code>/health</code> check, prod <code>/docs</code> disabled, HMAC sessions, persistent login rate-limits, and Razorpay webhook guard.</p>
+        </article>
+        <article class="glass-card">
+          <span class="eyebrow">Layer 3 &bull; Database</span>
+          <h3>Neon Serverless PostgreSQL</h3>
+          <p class="muted">Persistent multi-tenant schema for workspaces, RBAC users, payment approvals, EWS dispositions, and privacy erasure tickets (SQLite in dev/CI).</p>
+        </article>
+      </div>
+
+      <div class="glass-card" style="margin-top:1rem;">
+        <h2>Model Governance Snapshot</h2>
+        <div id="model-gov-box" class="muted">Loading model evaluation metadata...</div>
+      </div>
+    </section>
+
+    <!-- PORTFOLIO -->
+    <section class="view-panel" id="view-portfolio" aria-label="Executive portfolio KPIs">
+      <div class="glass-card" style="margin-bottom:1rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">
+          <div>
+            <span class="eyebrow">Executive Portfolio &bull; Stress Simulator</span>
+            <h2 style="margin:0;">Delinquency, PAR 30/90 &amp; Forward PD</h2>
+          </div>
+          <div style="min-width:240px;">
+            <label for="stress-slider" style="font-size:0.8rem;color:var(--kv-text-secondary);">
+              Macro PD Stress Shock: <strong id="stress-label">0%</strong>
+            </label>
+            <input id="stress-slider" type="range" min="-20" max="100" step="5" value="0" />
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-4" id="kpi-grid"></div>
+
+      <div class="grid grid-2" style="margin-top:1rem;">
+        <div class="glass-card">
+          <h3>DPD Bucket Distribution (RBI SMA-0/1/2/NPA)</h3>
+          <div id="dpd-buckets-box" class="muted">Loading buckets...</div>
+        </div>
+        <div class="glass-card">
+          <h3>30-Day Forward PD Risk Bands (&lt;30 DPD Eligible)</h3>
+          <div id="risk-bands-box" class="muted">Loading risk bands...</div>
+        </div>
+      </div>
+
+      <div class="grid grid-2" style="margin-top:1rem;">
+        <div class="glass-card">
+          <h3>By Product Family</h3>
+          <div class="table-wrap"><table id="product-table"><thead><tr><th>Product</th><th>Loans</th><th>POS</th><th>PAR 30%</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <div class="glass-card">
+          <h3>By Region</h3>
+          <div class="table-wrap"><table id="region-table"><thead><tr><th>Region</th><th>Loans</th><th>POS</th><th>PAR 30%</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EWS ALERTS -->
+    <section class="view-panel" id="view-ews" aria-label="Early Warning Workbench">
+      <div class="glass-card" style="margin-bottom:1rem;display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">
+        <div>
+          <span class="eyebrow">EWS-001 to EWS-008</span>
+          <h2 style="margin:0;">Early Warning Triage Workbench</h2>
+          <p class="muted" style="margin:0.2rem 0 0;font-size:0.83rem;">Login to persist analyst dispositions directly to Neon PostgreSQL per tenant (<code>org_id</code>).</p>
+        </div>
+        <div style="min-width:200px;">
+          <label for="ews-severity-filter" style="font-size:0.78rem;color:var(--kv-text-secondary);">Severity Filter</label>
+          <select id="ews-severity-filter">
+            <option value="ALL">All Severities</option>
+            <option value="HIGH">HIGH</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="DATA-QUALITY-HOLD">DATA-QUALITY-HOLD</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrap glass-card" style="padding:0;">
+        <table id="ews-table">
+          <thead>
+            <tr>
+              <th>Loan</th><th>Rule</th><th>Severity</th><th>DPD</th><th>POS</th><th>PD Band</th><th>Status</th><th>Summary</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody><tr><td colspan="9" class="muted">Loading alerts...</td></tr></tbody>
+        </table>
+      </div>
+      <div id="ews-feedback"></div>
+    </section>
+
+    <!-- CSV ANALYZER -->
+    <section class="view-panel" id="view-analyzer" aria-label="Volatile RAM CSV Analyzer">
+      <div class="glass-card">
+        <span class="eyebrow">Zero Disk Persistence</span>
+        <h2>In-Memory CSV Portfolio Validator &amp; Scorer</h2>
+        <p class="muted">Upload a CSV with required columns <code>loan_id</code>, <code>dpd</code>, <code>outstanding_principal</code> (optional: <code>overdue_amount</code>, <code>product_code</code>, <code>region</code>, <code>bounce_count_60d</code>, <code>bureau_score_drop</code>, <code>utilization_pct</code>). Processed strictly in API RAM with <code>UAT-001</code> &amp; <code>UAT-009</code> checks.</p>
+        <form id="csv-form" style="max-width:520px;margin-top:1rem;">
+          <div class="field">
+            <label for="csv-file-input">Portfolio CSV file (max 2 MB)</label>
+            <input id="csv-file-input" type="file" accept=".csv" required />
+          </div>
+          <button class="btn btn-primary" type="submit">Validate &amp; Score in RAM</button>
+        </form>
+        <div id="csv-result"></div>
+      </div>
+    </section>
+
+    <!-- PRICING -->
+    <section class="view-panel" id="view-pricing" aria-label="Pricing and subscription plans">
+      <div class="glass-card" style="margin-bottom:1rem;">
+        <span class="eyebrow">Transparent SaaS Billing</span>
+        <h2 style="margin:0;">Plans &amp; Checkout</h2>
+        <p class="muted" id="pricing-subtitle" style="margin:0.25rem 0 0;">Flat INR billing (0% GST until GSTIN registration; configurable SAC 998314).</p>
+      </div>
+      <div class="grid grid-3" id="pricing-grid"></div>
+    </section>
+
+    <!-- WORKSPACE / LOGIN / ADMIN -->
+    <section class="view-panel" id="view-workspace" aria-label="Workspace authentication and admin console">
+      <div id="auth-forms-view" class="grid grid-2">
+        <form class="glass-card" id="login-form">
+          <span class="eyebrow">Workspace Login</span>
+          <h2>Sign in with Email or Phone</h2>
+          <div class="field"><label for="login-ident">Email or 10-digit Mobile</label><input id="login-ident" type="text" required placeholder="admin@yourcompany.com" /></div>
+          <div class="field"><label for="login-pwd">Password</label><input id="login-pwd" type="password" required placeholder="••••••••" /></div>
+          <div class="field"><label style="display:flex;gap:0.5rem;align-items:center;font-weight:400;"><input id="login-adult" type="checkbox" style="width:auto;" checked /> Confirm Authorised Adult Operator (21+)</label></div>
+          <button class="btn btn-primary" type="submit">Sign In</button>
+          <div id="login-msg"></div>
+        </form>
+
+        <form class="glass-card" id="signup-form">
+          <span class="eyebrow">Create Isolated Tenant</span>
+          <h2>Register New Workspace</h2>
+          <div class="field"><label for="su-org">Organization / NBFC Name</label><input id="su-org" type="text" required placeholder="Acme FinServe NBFC" /></div>
+          <div class="field"><label for="su-name">Admin Full Name</label><input id="su-name" type="text" required placeholder="Your Name" /></div>
+          <div class="field"><label for="su-email">Admin Email</label><input id="su-email" type="email" required placeholder="admin@acmefinserve.in" /></div>
+          <div class="field"><label for="su-phone">Mobile (optional, 10-digit India)</label><input id="su-phone" type="text" placeholder="9876543210" /></div>
+          <div class="field"><label for="su-pwd">Password (min 8 chars)</label><input id="su-pwd" type="password" minlength="8" required placeholder="Strong password" /></div>
+          <div class="field">
+            <label for="su-plan">Plan</label>
+            <select id="su-plan">
+              <option value="TEST">Test Mode — ₹50 (7 days, 1 seat)</option>
+              <option value="LITE" selected>Lite Plan — ₹500/mo (3 seats)</option>
+              <option value="PRO">Pro Plan — ₹1,499/mo (11 seats)</option>
+            </select>
+          </div>
+          <div class="field"><label style="display:flex;gap:0.5rem;align-items:center;font-weight:400;"><input id="su-adult" type="checkbox" style="width:auto;" checked /> Confirm Authorised Adult Operator (21+)</label></div>
+          <button class="btn btn-primary" type="submit">Create Tenant Workspace</button>
+          <div id="signup-msg"></div>
+        </form>
+      </div>
+
+      <div id="console-view" style="display:none;">
+        <div class="glass-card" style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1rem;">
+          <div>
+            <span class="eyebrow" id="ws-org-id">ORG</span>
+            <h2 id="ws-title" style="margin:0;">Workspace Console</h2>
+            <p class="muted" id="ws-meta" style="margin:0.2rem 0 0;font-size:0.84rem;"></p>
+          </div>
+          <button class="btn btn-danger" type="button" id="logout-btn">Sign Out</button>
+        </div>
+        <div id="console-body" class="grid grid-2"></div>
+      </div>
+    </section>
+
+    <!-- GOVERNANCE / PRIVACY -->
+    <section class="view-panel" id="view-privacy" aria-label="Privacy and governance">
+      <div class="grid grid-2">
+        <div class="glass-card">
+          <span class="eyebrow">Privacy &amp; Compliance</span>
+          <h2>19-Point Control Posture</h2>
+          <ul class="plan-list">
+            <li>100% synthetic, tokenised datasets (no Aadhaar/PAN/real PII).</li>
+            <li>Decision-support analytics only; mandatory human review.</li>
+            <li>Fail-closed CORS, HMAC-SHA256 sessions &amp; Razorpay webhook verification.</li>
+            <li>Persistent DB login rate-limiting and prod Swagger/<code>/docs</code> disabled.</li>
+            <li>Zero advertising cookies or third-party trackers.</li>
+            <li>Strict <code>UAT-001</code>..<code>UAT-010</code> validation &amp; <code>&lt;30 DPD</code> scoring eligibility.</li>
+          </ul>
+        </div>
+        <form class="glass-card" id="erasure-form">
+          <span class="eyebrow">Data Rights</span>
+          <h2>Submit Data Deletion Request</h2>
+          <div class="field"><label for="er-token">Customer Token / Account ID</label><input id="er-token" type="text" required placeholder="CUST_000001" /></div>
+          <div class="field"><label for="er-reason">Reason</label><textarea id="er-reason" rows="3" placeholder="Optional reason for erasure ticket"></textarea></div>
+          <button class="btn btn-primary" type="submit">Log Deletion Ticket (7-Day SLA)</button>
+          <div id="erasure-msg"></div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    &copy; 2026 Sudarsh Daidipya &bull; CR-EWIS v2.0 (<code>analytics.sudarsh</code>) &bull; Built on the KAASHVERSE.SUDARSH Rs 0 Stack &bull; 100% Synthetic Demo Data
+  </footer>
+
+  <script src="./config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -133,7 +133,41 @@ Default Free Synthetic Demo mode works **without** PostgreSQL, Google OAuth, Raz
 
 ---
 
-## 6. Known Limitations & Planned Follow-Ups
+## 6. CR-EWIS v2.0 — Kaashverse Rs 0 Full-Stack Architecture
+
+Alongside the existing Streamlit app (`app/streamlit_app.py`), CR-EWIS now ships the **Kaashverse.Sudarsh Rs 0 Architecture**:
+
+- **Frontend (`web/` → Cloudflare Pages Free):** Zero-build HTML/CSS/JS using cosmic dark design tokens (`web/tokens.css`), `_headers` (HSTS, CSP, `X-Frame-Options: DENY`), real `404.html`, Portfolio KPIs + Stress Simulator, EWS Triage Workbench, Volatile RAM CSV Analyzer, Pricing, Auth/Admin/Owner Console, and Governance/Erasure Intake.
+  - Cloudflare Pages settings: **Build command:** *(empty)* | **Output directory:** `web`
+- **Backend API (`services/api/` → Render Free SG via `render.yaml`):** FastAPI + SQLAlchemy (`SQLite` local/CI → `Neon Serverless PostgreSQL` prod).
+  - `/livez` (`GET`/`HEAD`, DB-free probe for 5-min UptimeRobot)
+  - `/health` (DB latency & gateway status for 6-hour GitHub Actions monitor)
+  - Prod `/docs`, `/redoc`, `/openapi.json` disabled (`404`) when `CREWIS_ENV=production`
+  - Fail-closed CORS, HMAC-SHA256 sessions, DB-backed login rate-limiting, RBAC, Platform Owner approval queue, and HMAC-verified Razorpay webhook.
+  - Database schema migration: `services/api/migrations/0001_crewis_saas_schema.sql`
+- **CI & Monitoring (`.github/workflows/`):**
+  - `ci.yml`: FastAPI tests, `pip-audit --strict`, Git-tracked secret scan (`infra/scripts/ci_secret_scan.py`), and `node --check` on `web/*.js`.
+  - `health-monitor.yml`: 6-hour smoke check on `/livez`, `/health`, fail-closed `401`/`404`, and Cloudflare security headers.
+
+### Run v2.0 Locally
+
+```powershell
+# Start FastAPI API on http://127.0.0.1:8001
+$env:PYTHONPATH="."
+.\.venv\Scripts\python.exe -m uvicorn services.api.app.main:app --host 127.0.0.1 --port 8001 --reload
+
+# Serve static web/ portal on http://127.0.0.1:5500
+.\.venv\Scripts\python.exe -m http.server 5500 --directory web
+
+# Run v2.0 API acceptance tests + secret scan
+$env:PYTHONPATH="."
+.\.venv\Scripts\python.exe -m pytest services/api/tests/test_api.py -v
+.\.venv\Scripts\python.exe infra/scripts/ci_secret_scan.py
+```
+
+---
+
+## 7. Known Limitations & Planned Follow-Ups
 
 - **Tenant Store Persistence:** `app/saas_control_plane.py` writes to a local JSON file (`data/saas_control_plane.json`). Ephemeral cloud hosts (like Streamlit Community Cloud) reset local filesystem state on redeploy/sleep. Set `SAAS_CONTROL_STORE_PATH` to a persistent volume, or migrate the control plane to Neon PostgreSQL before accepting real paid customers.
 - **EWS Rule ID Alignment:** `sql/06_ews_rules.sql` and `app/csv_analyzer.py` currently map `EWS-001`..`EWS-008` to different rule definitions (behavioural/collections SQL rules vs. SMA/DPD single-match `if/elif` CSV rules). Aligning both catalogues is planned for the next release.
