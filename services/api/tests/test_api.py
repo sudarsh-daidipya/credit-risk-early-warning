@@ -223,3 +223,100 @@ def test_login_rate_limiting_and_erasure_ticket(api_client: TestClient):
 
     r_er = api_client.post("/api/v1/public/privacy/erasure", json={"subject_token": "CUST_000001", "reason": "Test"})
     assert r_er.status_code == 200 and r_er.json()["ticket_id"].startswith("DEL_")
+
+
+def test_byodb_sql_guard_ssrf_sqlite_and_plan_gating(api_client: TestClient):
+    import sqlite3
+    from services.api.app.byodb import validate_external_host, validate_readonly_query
+
+    # Unauthenticated BYODB endpoints must fail closed (401)
+    assert api_client.get("/api/v1/workspace/byodb/engines").status_code == 401
+    assert api_client.post("/api/v1/workspace/byodb/connect", json={"engine": "postgresql", "database": "db"}).status_code == 401
+
+    # Read-only SQL guard blocks writes, PRAGMA, ATTACH, multi-statements
+    for bad_sql in (
+        "DELETE FROM loans",
+        "SELECT * FROM loans; DROP TABLE loans",
+        "PRAGMA table_info(loans)",
+        "ATTACH DATABASE 'x.db' AS x",
+        "SELECT * INTO evil FROM loans",
+    ):
+        with pytest.raises(ValueError):
+            validate_readonly_query("sql", "", bad_sql)
+
+    # SSRF guard blocks loopback, private, and cloud metadata IPs in production
+    for bad_host in ("localhost", "127.0.0.1", "169.254.169.254", "10.0.0.5", "db.internal"):
+        with pytest.raises(ValueError):
+            validate_external_host(bad_host, is_production=True)
+
+    # Create LITE workspace and activate it via owner
+    r_su = api_client.post(
+        "/api/v1/auth/signup",
+        json={
+            "org_name": "Lite Fin",
+            "admin_name": "Lite Admin",
+            "admin_email": "lite@fin.test",
+            "admin_password": "StrongPassword123",
+            "plan_code": "LITE",
+        },
+    )
+    tok = r_su.json()["access_token"]
+    req_id = r_su.json()["payment_request_id"]
+    hdr = {"Authorization": f"Bearer {tok}"}
+
+    # Pending workspace blocked from BYODB (403)
+    assert api_client.post(
+        "/api/v1/workspace/byodb/connect",
+        headers=hdr,
+        json={"engine": "postgresql", "host": "db.example.com", "database": "risk", "username": "u", "password": "p", "table_name": "t"},
+    ).status_code == 403
+
+    # Activate LITE workspace
+    own_tok = api_client.post("/api/v1/auth/login", json={"identifier": "owner@crewis.test", "password": "OwnerStrongPassword!"}).json()["access_token"]
+    api_client.post(f"/api/v1/owner/payments/{req_id}/approve", headers={"Authorization": f"Bearer {own_tok}"})
+
+    # Plan gating: LITE allows postgresql/sqlite, blocks oracle/mssql/mongodb (403)
+    engs = api_client.get("/api/v1/workspace/byodb/engines", headers=hdr).json()["engines"]
+    unlocked = {e["id"]: e["unlocked"] for e in engs}
+    assert unlocked["sqlite"] is True and unlocked["postgresql"] is True
+    assert unlocked["oracle"] is False and unlocked["mssql"] is False and unlocked["mongodb"] is False
+    assert api_client.post(
+        "/api/v1/workspace/byodb/connect",
+        headers=hdr,
+        json={"engine": "oracle", "host": "db.example.com", "database": "ORCL", "username": "u", "password": "p", "table_name": "t"},
+    ).status_code == 403
+
+    # Real SQLite file upload & scoring in read-only mode
+    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as tf:
+        db_file = pathlib.Path(tf.name)
+    try:
+        conn = sqlite3.connect(db_file)
+        try:
+            conn.execute("CREATE TABLE loans (loan_id TEXT, dpd INT, outstanding_principal REAL, overdue_amount REAL)")
+            conn.execute("INSERT INTO loans VALUES ('LN_SQL_1', 0, 100000, 0), ('LN_SQL_2', 45, 75000, 8000)")
+            conn.commit()
+        finally:
+            conn.close()
+        raw_sqlite = db_file.read_bytes()
+    finally:
+        db_file.unlink(missing_ok=True)
+
+    r_sq = api_client.post(
+        "/api/v1/workspace/byodb/sqlite",
+        headers=hdr,
+        files={"file": ("portfolio.db", io.BytesIO(raw_sqlite), "application/octet-stream")},
+        data={"query_mode": "table", "table_name": "loans"},
+    )
+    assert r_sq.status_code == 200
+    assert r_sq.json()["summary"]["kpis"]["total_loans"] == 2
+    assert r_sq.json()["summary"]["kpis"]["eligible_pd_accounts"] == 1  # UAT-009
+
+    # Non-SQLite header rejected
+    r_bad_sq = api_client.post(
+        "/api/v1/workspace/byodb/sqlite",
+        headers=hdr,
+        files={"file": ("fake.db", io.BytesIO(b"not a sqlite file"), "application/octet-stream")},
+        data={"query_mode": "table", "table_name": "loans"},
+    )
+    assert r_bad_sq.status_code == 400
+

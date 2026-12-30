@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
 import pandas as pd
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile, status
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -21,6 +21,13 @@ from app.csv_analyzer import prepare_uploaded_portfolio
 from app.pricing import GST_RATE_PCT, PAID_PLAN_ORDER, PLANS, SAC_CODE, calculate_gst_breakdown
 from app.saas_control_plane import ADDITIONAL_USER_FEE_INR
 from app.telegram_otp import normalize_phone
+from services.api.app.byodb import (
+    ENGINE_CATALOG,
+    MAX_FILE_BYTES,
+    check_plan_access,
+    fetch_external_database,
+    fetch_sqlite_upload,
+)
 from services.api.app.config import REPO_ROOT, Settings, get_settings
 from services.api.app.database import Base, build_engine, get_db_dependency, make_session_factory
 from services.api.app.models import (
@@ -98,6 +105,21 @@ class SeatRequestPayload(BaseModel):
 class ErasurePayload(BaseModel):
     subject_token: str = Field(min_length=3, max_length=120)
     reason: str = Field(default="", max_length=500)
+
+
+class ByodbConnectRequest(BaseModel):
+    engine: Literal["postgresql", "oracle", "mssql", "mongodb"]
+    host: str = Field(default="", max_length=255)
+    port: str = Field(default="", max_length=10)
+    database: str = Field(min_length=1, max_length=120)
+    username: str = Field(default="", max_length=120)
+    password: str = Field(default="", max_length=256)
+    query_mode: Literal["table", "sql"] = "table"
+    table_name: str = Field(default="", max_length=160)
+    custom_sql: str = Field(default="", max_length=4000)
+    mongo_uri: str = Field(default="", max_length=512)
+    mongo_filter_json: str = Field(default="", max_length=1000)
+    stress_pct: float = Field(default=0.0, ge=-50.0, le=200.0)
 
 
 def _norm_email(email: str) -> str:
@@ -338,22 +360,27 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     @api.post("/api/v1/public/portfolio/analyze-csv")
     async def analyze_csv_in_ram(file: UploadFile = File(...), stress_pct: float = Query(default=0.0, ge=-50.0, le=200.0)):
         fname = (file.filename or "").lower()
-        if not fname.endswith(".csv"):
-            raise HTTPException(status_code=400, detail="Only .csv files are accepted by the RAM analyzer endpoint.")
+        if not (fname.endswith(".csv") or fname.endswith(".xlsx")):
+            raise HTTPException(status_code=400, detail="Only .csv and .xlsx files are accepted by the RAM analyzer endpoint.")
         content = await file.read()
-        if len(content) > MAX_CSV_UPLOAD_BYTES:
-            raise HTTPException(status_code=413, detail="CSV file exceeds 2 MB limit.")
-        if not content.strip():
-            raise HTTPException(status_code=400, detail="Uploaded CSV file is empty.")
+        if len(content) > MAX_FILE_BYTES:
+            raise HTTPException(status_code=413, detail="Uploaded file exceeds 5 MB limit.")
+        if not content:
+            raise HTTPException(status_code=400, detail="Uploaded file is empty.")
         try:
-            raw_df = pd.read_csv(io.BytesIO(content))
+            raw_df = (
+                pd.read_csv(io.BytesIO(content))
+                if fname.endswith(".csv")
+                else pd.read_excel(io.BytesIO(content))
+            )
             scored = prepare_uploaded_portfolio(raw_df)
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        src_label = "EXCEL_UPLOAD_RAM" if fname.endswith(".xlsx") else "CSV_UPLOAD_RAM"
         summary = summarize_portfolio(
             scored,
             as_of=datetime.now(timezone.utc).strftime("%Y-%m-%d"),
-            source_label="CSV_UPLOAD_RAM",
+            source_label=src_label,
             stress_pct=stress_pct,
         )
         alerts = extract_ews_alerts(scored, limit=100)
@@ -598,6 +625,120 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
             "new_status": existing.new_status,
             "reviewer": existing.reviewer,
         }
+
+    # ------------------------------------------------------------------
+    # Bring Your Own Database (BYODB) — Active Workspaces / Owner Only
+    # Zero disk/DB persistence of credentials or client rows.
+    # ------------------------------------------------------------------
+    def _resolve_active_plan(user: dict[str, Any], db: Session) -> tuple[str, bool]:
+        if user.get("is_owner") or user.get("role") == "Platform Owner":
+            return "PRO", True
+        tenant = db.get(Tenant, str(user.get("org_id", "")))
+        if not tenant or tenant.status != "ACTIVE":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="An ACTIVE paid workspace is required to connect external databases.",
+            )
+        return str(tenant.plan_code).upper(), False
+
+    @api.get("/api/v1/workspace/byodb/engines")
+    def list_byodb_engines(user: dict[str, Any] = Depends(_get_current_user), db: Session = Depends(get_db)):
+        is_owner = bool(user.get("is_owner") or user.get("role") == "Platform Owner")
+        plan_code = "PRO"
+        workspace_active = is_owner
+        if not is_owner:
+            tenant = db.get(Tenant, str(user.get("org_id", "")))
+            if tenant:
+                plan_code = str(tenant.plan_code).upper()
+                workspace_active = tenant.status == "ACTIVE"
+        engines = [
+            {
+                **eng,
+                "unlocked": workspace_active and check_plan_access(plan_code, eng["id"], is_owner=is_owner),
+            }
+            for eng in ENGINE_CATALOG
+        ]
+        return {"plan_code": plan_code, "workspace_active": workspace_active, "engines": engines}
+
+    @api.post("/api/v1/workspace/byodb/connect")
+    def connect_byodb(
+        payload: ByodbConnectRequest,
+        user: dict[str, Any] = Depends(_get_current_user),
+        db: Session = Depends(get_db),
+    ):
+        plan_code, is_owner = _resolve_active_plan(user, db)
+        if not check_plan_access(plan_code, payload.engine, is_owner=is_owner):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Your current plan ({plan_code}) does not include the '{payload.engine}' connector. Upgrade to unlock.",
+            )
+        try:
+            raw_df, conn_label = fetch_external_database(
+                engine=payload.engine,
+                host=payload.host,
+                port=payload.port,
+                database=payload.database,
+                username=payload.username,
+                password=payload.password,
+                query_mode=payload.query_mode,
+                table_name=payload.table_name,
+                custom_sql=payload.custom_sql,
+                mongo_filter_json=payload.mongo_filter_json,
+                mongo_uri=payload.mongo_uri,
+                is_production=settings.is_production(),
+            )
+            scored = prepare_uploaded_portfolio(raw_df)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Database connection/query failed: {exc}") from exc
+
+        summary = summarize_portfolio(
+            scored,
+            as_of=datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+            source_label=conn_label,
+            stress_pct=payload.stress_pct,
+        )
+        alerts = extract_ews_alerts(scored, limit=100)
+        return {"summary": summary, "alerts": alerts, "zero_disk_persistence": True}
+
+    @api.post("/api/v1/workspace/byodb/sqlite")
+    async def connect_byodb_sqlite(
+        file: UploadFile = File(...),
+        query_mode: str = Form(default="table"),
+        table_name: str = Form(default=""),
+        custom_sql: str = Form(default=""),
+        stress_pct: float = Form(default=0.0),
+        user: dict[str, Any] = Depends(_get_current_user),
+        db: Session = Depends(get_db),
+    ):
+        plan_code, is_owner = _resolve_active_plan(user, db)
+        if not check_plan_access(plan_code, "sqlite", is_owner=is_owner):
+            raise HTTPException(status_code=403, detail="SQLite connector requires an active paid plan.")
+        fname = (file.filename or "").lower()
+        if not (fname.endswith(".db") or fname.endswith(".sqlite") or fname.endswith(".sqlite3")):
+            raise HTTPException(status_code=400, detail="Upload a .db, .sqlite, or .sqlite3 file.")
+        raw_bytes = await file.read()
+        try:
+            raw_df, conn_label = fetch_sqlite_upload(
+                raw_bytes,
+                query_mode=query_mode if query_mode in ("table", "sql") else "table",
+                table_name=table_name,
+                custom_sql=custom_sql,
+            )
+            scored = prepare_uploaded_portfolio(raw_df)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"SQLite read failed: {exc}") from exc
+        summary = summarize_portfolio(
+            scored,
+            as_of=datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+            source_label=conn_label,
+            stress_pct=stress_pct,
+        )
+        alerts = extract_ews_alerts(scored, limit=100)
+        return {"summary": summary, "alerts": alerts, "zero_disk_persistence": True}
 
     # ------------------------------------------------------------------
     # Admin & Seat Management (Fail-Closed RBAC)

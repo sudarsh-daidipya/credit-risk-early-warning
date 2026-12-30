@@ -398,6 +398,115 @@
     }
   });
 
+  // BYODB dynamic form & submit
+  function syncByodbFields() {
+    var eng = document.getElementById("byodb-engine").value;
+    var sqlFields = document.getElementById("byodb-sql-fields");
+    var mongoExtra = document.getElementById("byodb-mongo-extra");
+    var tableWrap = document.getElementById("byodb-table-wrap");
+    var sqlWrap = document.getElementById("byodb-sql-wrap");
+    var fileWrap = document.getElementById("byodb-file-wrap");
+    var qMode = document.getElementById("byodb-qmode").value;
+    var portInput = document.getElementById("byodb-port");
+
+    var ports = { postgresql: "5432", oracle: "1521", mssql: "1433", mongodb: "27017" };
+    portInput.placeholder = ports[eng] || "";
+
+    if (eng === "csv_excel") {
+      sqlFields.style.display = "none";
+      mongoExtra.style.display = "none";
+      tableWrap.style.display = "none";
+      sqlWrap.style.display = "none";
+      fileWrap.style.display = "block";
+      document.getElementById("byodb-file-label").textContent = "Upload .csv or .xlsx file (max 5 MB)";
+      document.getElementById("byodb-file").accept = ".csv,.xlsx";
+    } else if (eng === "sqlite") {
+      sqlFields.style.display = "none";
+      mongoExtra.style.display = "none";
+      fileWrap.style.display = "block";
+      tableWrap.style.display = qMode === "table" ? "block" : "none";
+      sqlWrap.style.display = qMode === "sql" ? "block" : "none";
+      document.getElementById("byodb-file-label").textContent = "Upload SQLite (.db / .sqlite / .sqlite3, max 5 MB)";
+      document.getElementById("byodb-file").accept = ".db,.sqlite,.sqlite3";
+      document.getElementById("byodb-table-label").textContent = "SQLite Table / View Name";
+    } else if (eng === "mongodb") {
+      sqlFields.style.display = "grid";
+      mongoExtra.style.display = "grid";
+      fileWrap.style.display = "none";
+      tableWrap.style.display = "block";
+      sqlWrap.style.display = "none";
+      document.getElementById("byodb-table-label").textContent = "MongoDB Collection Name";
+    } else {
+      sqlFields.style.display = "grid";
+      mongoExtra.style.display = "none";
+      fileWrap.style.display = "none";
+      tableWrap.style.display = qMode === "table" ? "block" : "none";
+      sqlWrap.style.display = qMode === "sql" ? "block" : "none";
+      document.getElementById("byodb-table-label").textContent = "Schema.Table / View Name";
+    }
+  }
+
+  document.getElementById("byodb-engine").addEventListener("change", syncByodbFields);
+  document.getElementById("byodb-qmode").addEventListener("change", syncByodbFields);
+  syncByodbFields();
+
+  document.getElementById("byodb-form").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    var eng = document.getElementById("byodb-engine").value;
+    var out = document.getElementById("byodb-result");
+    try {
+      out.innerHTML = "<div class='notice'>Connecting &amp; scoring in volatile RAM...</div>";
+      var data;
+      if (eng === "csv_excel") {
+        var f1 = document.getElementById("byodb-file").files[0];
+        if (!f1) throw new Error("Select a .csv or .xlsx file first.");
+        var fd1 = new FormData();
+        fd1.append("file", f1);
+        data = await apiFetch("/api/v1/public/portfolio/analyze-csv", { method: "POST", body: fd1 });
+      } else if (eng === "sqlite") {
+        var f2 = document.getElementById("byodb-file").files[0];
+        if (!f2) throw new Error("Select a .db / .sqlite file first.");
+        var fd2 = new FormData();
+        fd2.append("file", f2);
+        fd2.append("query_mode", document.getElementById("byodb-qmode").value);
+        fd2.append("table_name", document.getElementById("byodb-table").value);
+        fd2.append("custom_sql", document.getElementById("byodb-sql").value);
+        data = await apiFetch("/api/v1/workspace/byodb/sqlite", { method: "POST", body: fd2 });
+      } else {
+        data = await apiFetch("/api/v1/workspace/byodb/connect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            engine: eng,
+            host: document.getElementById("byodb-host").value,
+            port: document.getElementById("byodb-port").value,
+            database: document.getElementById("byodb-db").value,
+            username: document.getElementById("byodb-user").value,
+            password: document.getElementById("byodb-pwd").value,
+            query_mode: document.getElementById("byodb-qmode").value,
+            table_name: document.getElementById("byodb-table").value,
+            custom_sql: document.getElementById("byodb-sql").value,
+            mongo_uri: document.getElementById("byodb-mongo-uri").value,
+            mongo_filter_json: document.getElementById("byodb-mongo-filter").value,
+          }),
+        });
+      }
+      var k = data.summary.kpis;
+      var topRows = (data.alerts || []).slice(0, 10).map(function (a) {
+        return "<tr><td><code>" + esc(a.loan_id) + "</code></td><td><code>" + esc(a.rule_id) + "</code></td><td><span class='badge " + esc(a.severity) + "'>" + esc(a.severity) + "</span></td><td>" + esc(a.dpd) + "</td><td>" + esc(formatINR(a.outstanding_principal)) + "</td><td>" + esc(a.risk_band) + "</td></tr>";
+      }).join("");
+      out.innerHTML =
+        "<div class='notice ok'><strong>Connected (" + esc(data.summary.source) + ") &mdash; zero credentials saved:</strong> " +
+        esc(k.total_loans) + " loans &bull; POS: " + esc(formatINR(k.outstanding_principal)) +
+        " &bull; PAR 30: " + esc(k.par_30_pct) + "% &bull; PAR 90: " + esc(k.par_90_pct) +
+        "% &bull; EWS Alerts: " + esc(k.ews_alert_count) + "</div>" +
+        (topRows ? "<div class='table-wrap' style='margin-top:0.8rem;'><table><thead><tr><th>Loan</th><th>Rule</th><th>Severity</th><th>DPD</th><th>POS</th><th>PD Band</th></tr></thead><tbody>" + topRows + "</tbody></table></div>" : "");
+      document.getElementById("byodb-pwd").value = "";
+    } catch (err) {
+      out.innerHTML = "<div class='notice err'>" + esc(err.message) + "</div>";
+    }
+  });
+
   // Boot
   checkApiHealth();
   loadOverview();

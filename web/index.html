@@ -152,17 +152,20 @@
     </section>
 
     <!-- CSV ANALYZER -->
-    <section class="view-panel" id="view-analyzer" aria-label="Volatile RAM CSV Analyzer">
+    <section class="view-panel" id="view-analyzer" aria-label="Volatile RAM CSV and Excel Analyzer">
       <div class="glass-card">
         <span class="eyebrow">Zero Disk Persistence</span>
-        <h2>In-Memory CSV Portfolio Validator &amp; Scorer</h2>
-        <p class="muted">Upload a CSV with required columns <code>loan_id</code>, <code>dpd</code>, <code>outstanding_principal</code> (optional: <code>overdue_amount</code>, <code>product_code</code>, <code>region</code>, <code>bounce_count_60d</code>, <code>bureau_score_drop</code>, <code>utilization_pct</code>). Processed strictly in API RAM with <code>UAT-001</code> &amp; <code>UAT-009</code> checks.</p>
+        <h2>In-Memory CSV / Excel Portfolio Validator &amp; Scorer</h2>
+        <p class="muted">Upload a <code>.csv</code> or <code>.xlsx</code> file with required columns <code>loan_id</code>, <code>dpd</code>, <code>outstanding_principal</code> (optional: <code>overdue_amount</code>, <code>product_code</code>, <code>region</code>, <code>bounce_count_60d</code>, <code>bureau_score_drop</code>, <code>utilization_pct</code>). Processed strictly in RAM with <code>UAT-001</code> &amp; <code>UAT-009</code> checks.</p>
         <form id="csv-form" style="max-width:520px;margin-top:1rem;">
           <div class="field">
-            <label for="csv-file-input">Portfolio CSV file (max 2 MB)</label>
-            <input id="csv-file-input" type="file" accept=".csv" required />
+            <label for="csv-file-input">Portfolio file (.csv or .xlsx, max 5 MB)</label>
+            <input id="csv-file-input" type="file" accept=".csv,.xlsx" required />
           </div>
-          <button class="btn btn-primary" type="submit">Validate &amp; Score in RAM</button>
+          <div class="btn-row" style="margin-top:0.5rem;">
+            <button class="btn btn-primary" type="submit">Validate &amp; Score in RAM</button>
+            <button class="btn" type="button" data-nav="workspace">Connect Database (PG / Oracle / MS SQL / MongoDB / SQLite) &rarr;</button>
+          </div>
         </form>
         <div id="csv-result"></div>
       </div>
@@ -223,6 +226,56 @@
           <button class="btn btn-danger" type="button" id="logout-btn">Sign Out</button>
         </div>
         <div id="console-body" class="grid grid-2"></div>
+        <div class="glass-card" id="byodb-card" style="margin-top:1rem;">
+          <span class="eyebrow">Bring Your Own Database (Zero Credential Storage)</span>
+          <h2>Connect External Database or Upload File</h2>
+          <p class="muted" style="margin-top:0;">Credentials stay strictly in request memory &mdash; read-only queries only, capped at 50,000 rows, scored in volatile RAM.</p>
+          <div class="field" style="max-width:360px;">
+            <label for="byodb-engine">Data Source Engine</label>
+            <select id="byodb-engine">
+              <option value="postgresql">PostgreSQL (port 5432)</option>
+              <option value="oracle">Oracle Database &mdash; Thin Mode (port 1521)</option>
+              <option value="mssql">Microsoft SQL Server (port 1433)</option>
+              <option value="mongodb">MongoDB (port 27017)</option>
+              <option value="sqlite">SQLite (.db / .sqlite upload)</option>
+              <option value="csv_excel">CSV / Excel (.csv / .xlsx upload)</option>
+            </select>
+          </div>
+          <form id="byodb-form">
+            <div id="byodb-sql-fields" class="grid grid-2">
+              <div class="field"><label for="byodb-host">Host / Endpoint</label><input id="byodb-host" type="text" placeholder="db.yourcompany.com" /></div>
+              <div class="field"><label for="byodb-port">Port</label><input id="byodb-port" type="text" placeholder="5432" /></div>
+              <div class="field"><label for="byodb-db">Database / Oracle Service Name</label><input id="byodb-db" type="text" placeholder="risk_mart or ORCLPDB1" /></div>
+              <div class="field"><label for="byodb-user">Read-Only Username</label><input id="byodb-user" type="text" placeholder="crewis_ro" /></div>
+              <div class="field"><label for="byodb-pwd">Password</label><input id="byodb-pwd" type="password" placeholder="••••••••" /></div>
+              <div class="field">
+                <label for="byodb-qmode">Query Mode</label>
+                <select id="byodb-qmode">
+                  <option value="table">Table / View / Collection Name</option>
+                  <option value="sql">Custom Read-Only SELECT</option>
+                </select>
+              </div>
+            </div>
+            <div id="byodb-mongo-extra" class="grid grid-2" style="display:none;">
+              <div class="field"><label for="byodb-mongo-uri">Optional MongoDB URI (overrides host/user/pwd)</label><input id="byodb-mongo-uri" type="text" placeholder="mongodb+srv://..." /></div>
+              <div class="field"><label for="byodb-mongo-filter">Optional JSON Filter</label><input id="byodb-mongo-filter" type="text" placeholder='{"status":"ACTIVE"}' /></div>
+            </div>
+            <div id="byodb-table-wrap" class="field">
+              <label for="byodb-table" id="byodb-table-label">Schema.Table / View Name</label>
+              <input id="byodb-table" type="text" placeholder="mart.loan_snapshot" />
+            </div>
+            <div id="byodb-sql-wrap" class="field" style="display:none;">
+              <label for="byodb-sql">Read-Only SELECT Query</label>
+              <textarea id="byodb-sql" rows="3" placeholder="SELECT loan_id, dpd, outstanding_principal, overdue_amount FROM mart.loan_snapshot"></textarea>
+            </div>
+            <div id="byodb-file-wrap" class="field" style="display:none;">
+              <label for="byodb-file" id="byodb-file-label">Upload File (max 5 MB)</label>
+              <input id="byodb-file" type="file" accept=".db,.sqlite,.sqlite3,.csv,.xlsx" />
+            </div>
+            <button class="btn btn-primary" type="submit">Test, Connect &amp; Score in RAM</button>
+          </form>
+          <div id="byodb-result"></div>
+        </div>
       </div>
     </section>
 
@@ -258,6 +311,6 @@
   </footer>
 
   <script src="./config.js"></script>
-  <script src="./app.js"></script>
+  <script src="./app.js?v=2"></script>
 </body>
 </html>
