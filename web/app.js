@@ -47,11 +47,43 @@
     return data;
   }
 
+  var dotsBtn = document.getElementById("dots-menu-btn");
+  var dotsPanel = document.getElementById("dots-menu-panel");
+
+  function closeDotsMenu() {
+    if (!dotsBtn || !dotsPanel) return;
+    dotsPanel.hidden = true;
+    dotsBtn.setAttribute("aria-expanded", "false");
+  }
+
+  function toggleDotsMenu() {
+    if (!dotsBtn || !dotsPanel) return;
+    var nextOpen = dotsPanel.hidden;
+    dotsPanel.hidden = !nextOpen;
+    dotsBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+  }
+
+  if (dotsBtn && dotsPanel) {
+    dotsBtn.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      toggleDotsMenu();
+    });
+    document.addEventListener("click", function (ev) {
+      if (!dotsPanel.hidden && !dotsPanel.contains(ev.target) && ev.target !== dotsBtn) {
+        closeDotsMenu();
+      }
+    });
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") closeDotsMenu();
+    });
+  }
+
   function setNav(target) {
+    closeDotsMenu();
     document.querySelectorAll(".view-panel").forEach(function (el) {
       el.classList.toggle("active", el.id === "view-" + target);
     });
-    document.querySelectorAll(".nav-btn").forEach(function (btn) {
+    document.querySelectorAll(".menu-item").forEach(function (btn) {
       btn.classList.toggle("active", btn.getAttribute("data-nav") === target);
     });
     if (target === "portfolio") loadPortfolio();
@@ -273,7 +305,7 @@
       currentUser = null;
       forms.style.display = "grid";
       cons.style.display = "none";
-      navBtn.textContent = "Login / Console";
+      navBtn.textContent = "Login / Sign Up";
       return;
     }
     try {
@@ -324,7 +356,7 @@
       currentUser = null;
       forms.style.display = "grid";
       cons.style.display = "none";
-      navBtn.textContent = "Login / Console";
+      navBtn.textContent = "Login / Sign Up";
     }
   }
 

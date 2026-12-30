@@ -6,31 +6,49 @@
   <title>CR-EWIS v2.0 | Credit Risk &amp; Early Warning Intelligence</title>
   <meta name="description" content="CR-EWIS v2.0 — Credit Risk, Loan Portfolio KPI, Early Warning Signal (EWS-001 to EWS-008), and 30-day forward PD analytics platform." />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./tokens.css?v=2" />
-  <link rel="stylesheet" href="./styles.css?v=2" />
+  <link rel="stylesheet" href="./tokens.css?v=3" />
+  <link rel="stylesheet" href="./styles.css?v=3" />
 </head>
 <body>
   <header class="site-header">
+    <div class="header-scan" aria-hidden="true"></div>
     <div class="nav-inner">
       <a class="brand" href="#overview" data-nav="overview">
         <span class="brand-dot" aria-hidden="true"></span>
         <span>CR-EWIS<span class="brand-tld"> v2.0</span></span>
       </a>
-      <nav class="nav-links" aria-label="CR-EWIS primary navigation">
-        <button class="nav-btn active" type="button" data-nav="overview">Overview</button>
-        <button class="nav-btn" type="button" data-nav="portfolio">Portfolio</button>
-        <button class="nav-btn" type="button" data-nav="ews">EWS Alerts</button>
-        <button class="nav-btn" type="button" data-nav="analyzer">CSV Analyzer</button>
-        <button class="nav-btn" type="button" data-nav="pricing">Pricing</button>
-        <button class="nav-btn" type="button" data-nav="workspace" id="nav-workspace-btn">Login / Console</button>
-        <button class="nav-btn" type="button" data-nav="privacy">Governance</button>
-      </nav>
+      <div class="header-actions">
+        <button class="btn btn-primary btn-sm" type="button" data-nav="workspace" id="nav-workspace-btn">Login / Sign Up</button>
+        <div class="menu-wrap">
+          <button
+            class="dots-btn"
+            type="button"
+            id="dots-menu-btn"
+            aria-label="Open navigation menu"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            aria-controls="dots-menu-panel"
+            title="Menu"
+          >&#8942;</button>
+          <nav class="dots-menu" id="dots-menu-panel" role="menu" aria-label="CR-EWIS navigation" hidden>
+            <button class="menu-item active" type="button" role="menuitem" data-nav="overview">Overview</button>
+            <button class="menu-item" type="button" role="menuitem" data-nav="portfolio">Portfolio</button>
+            <button class="menu-item" type="button" role="menuitem" data-nav="ews">EWS Alerts</button>
+            <button class="menu-item" type="button" role="menuitem" data-nav="analyzer">CSV / Excel Analyzer</button>
+            <button class="menu-item" type="button" role="menuitem" data-nav="pricing">Pricing</button>
+            <button class="menu-item" type="button" role="menuitem" data-nav="privacy">Governance</button>
+          </nav>
+        </div>
+      </div>
     </div>
   </header>
 
   <main class="container">
-    <div class="disclaimer-banner" role="note" aria-label="Synthetic data disclaimer">
-      <span><strong>Synthetic Data &amp; Decision-Support Only:</strong> 100% fictional portfolio data (<code>SEED=42</code>). Mandatory human review before any lending or collections action.</span>
+    <div class="disclaimer-banner" role="note" aria-label="Demo mode disclaimer">
+      <span>
+        <strong>Demo Mode &bull; Synthetic Data Only:</strong> You are viewing a 100% fictional portfolio (<code>SEED=42</code>) for decision-support demo purposes.
+        <button class="banner-link" type="button" data-nav="workspace">Login or Sign Up</button> to create your own workspace and connect your own CSV/Excel, SQLite, PostgreSQL, Oracle, MS SQL, or MongoDB data.
+      </span>
       <span class="status-pill" id="api-status-pill">API: Checking...</span>
     </div>
 
@@ -311,6 +329,6 @@
   </footer>
 
   <script src="./config.js"></script>
-  <script src="./app.js?v=2"></script>
+  <script src="./app.js?v=3"></script>
 </body>
 </html>
