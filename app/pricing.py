@@ -1,7 +1,7 @@
 """
 File: app/pricing.py
 Project: CR-EWIS (Credit Risk, Loan Portfolio & Early Warning Intelligence System)
-Purpose: Single source of truth for subscription plans (Test, Lite, Pro) and Indian GST (18%, SAC 998314).
+Purpose: Single source of truth for subscription plans (Test, Lite, Pro) and configurable Indian GST (SAC 998314).
 """
 
 from dataclasses import dataclass

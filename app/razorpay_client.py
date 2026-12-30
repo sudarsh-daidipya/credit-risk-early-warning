@@ -2,7 +2,7 @@
 File: app/razorpay_client.py
 Project: CR-EWIS (Credit Risk, Loan Portfolio & Early Warning Intelligence System)
 Purpose: Pure-Python Razorpay integration (via httpx) supporting:
-         - Payment Links (with exact INR + 18% GST amount in paise)
+         - Payment Links (with exact INR + configured GST amount in paise)
          - Orders API
          - Live server-side payment status verification
          - Constant-time HMAC-SHA256 signature verification
@@ -98,7 +98,7 @@ def create_payment_link(
     customer_phone: str = "",
     callback_url: str = "",
 ) -> Dict[str, Any]:
-    """Creates a live Razorpay Payment Link charged in paise (including 18% GST)."""
+    """Creates a live Razorpay Payment Link charged in paise (including configured GST)."""
     key_id, key_secret = get_razorpay_credentials()
     if not key_id or not key_secret:
         raise RuntimeError(
@@ -170,7 +170,7 @@ def create_payment_link(
 
 
 def create_order(plan_code: str, org_id: str) -> Dict[str, Any]:
-    """Creates a Razorpay Order in paise (including 18% GST)."""
+    """Creates a Razorpay Order in paise (including configured GST)."""
     key_id, key_secret = get_razorpay_credentials()
     if not key_id or not key_secret:
         raise RuntimeError("Razorpay keys are not configured yet.")

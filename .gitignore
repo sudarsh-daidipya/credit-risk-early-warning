@@ -1,5 +1,7 @@
 # Environment & Secrets
 .env
+.env.*
+!.env.example
 *.pem
 *.key
 
@@ -10,9 +12,11 @@ __pycache__/
 venv/
 .pytest_cache/
 
-# Data & Large Exports
+# Data, Runtime State & Large Exports
 data/raw/*
 data/processed/*
+data/saas_control_plane.json
+*.tmp
 *.parquet
 *.db
 *.sqlite

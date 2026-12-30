@@ -3,7 +3,7 @@ File: app/streamlit_app.py
 Project: CR-EWIS (Credit Risk, Loan Portfolio & Early Warning Intelligence System)
 Purpose: Multi-Tenant SaaS Operational Risk & EWS Workbench with Google Sign-In (OIDC),
          Platform Owner Super-Admin Privileges, Two-Tier Access (Free Synthetic Demo vs.
-         Paid Dedicated Workspace at ₹200 Base + ₹100/User), Frontend Admin & Seat Control Panel,
+         Paid Dedicated Workspace Plans: Test ₹50 / Lite ₹500 / Pro ₹1,499 + ₹100/Seat), Frontend Admin & Seat Control Panel,
          BYODB (CSV/Excel, PostgreSQL, Oracle Thin, MS SQL Server), RBI SMA-Aligned EWS Rules,
          Macro Stress-Testing Simulator, and Latin-1 Safe PDF/HTML Executive Risk Memo.
 Compliance: Implements all 19 mandatory governance, privacy, accessibility, and safety controls.
@@ -2713,8 +2713,10 @@ elif page == "05 Privacy, Legal & Data Rights":
         st.markdown(
             f"""
             - **Tier 1 - Free Synthetic Demo Mode (₹0):** Instant evaluation access using built-in synthetic 21+ NBFC portfolio data (`EWS-001` to `EWS-008`, PD scoring, and Stress Simulator). External data connectors and team user seats are locked in Demo Mode.
-            - **Tier 2 - Dedicated Paid Workspace (₹{ADMIN_BASE_FEE_INR} Base + ₹{ADDITIONAL_USER_FEE_INR} per Additional User Seat):**
-              - **₹{ADMIN_BASE_FEE_INR}** one-time base fee to provision a dedicated personal Admin Workspace (includes **1 Workspace Admin seat**, custom workspace branding, and full BYODB access for CSV/Excel, PostgreSQL, Oracle Thin Mode, and MS SQL Server).
+            - **Tier 2 - Dedicated Paid Workspaces (Plans + ₹{ADDITIONAL_USER_FEE_INR} per Additional User Seat):**
+              - **Test Mode ({format_inr_exact(PLANS['TEST'].base_price_inr)}, 7 days):** 1 Workspace Admin seat, CSV/Excel RAM uploads, EWS-001..008, PD scoring, and PDF/HTML exports.
+              - **Lite Plan ({format_inr_exact(PLANS['LITE'].base_price_inr)}/mo):** 3 team seats, CSV/Excel + PostgreSQL BYODB connector, full EWS Workbench & Audit Trail.
+              - **Pro Plan ({format_inr_exact(PLANS['PRO'].base_price_inr)}/mo):** 11 team seats, PostgreSQL + Oracle Thin + MS SQL Server BYODB, custom branding, and Telegram OTP RBAC controls.
               - **₹{ADDITIONAL_USER_FEE_INR}** per additional team user seat (`Analyst`, `Manager`, or `Auditor` roles), strictly enforced against purchased seat quotas.
             - **Refund Terms:** Workspace creation and additional seat fees are 100% refundable prior to workspace activation or if payment reference verification is declined.
             """
@@ -2753,13 +2755,13 @@ elif page == "05 Privacy, Legal & Data Rights":
         checklist = pd.DataFrame([
             (1, "Privacy Policy", "Implemented in Tab 2 & Footer Navigation"),
             (2, "Terms & Conditions", "Implemented in Tab 1 & Login/Footer Navigation"),
-            (3, "Refund Policy", "Implemented in Tab 1 (₹200 Base + ₹100/User terms)"),
+            (3, "Refund Policy", "Implemented in Tab 1 (Test ₹50 / Lite ₹500 / Pro ₹1,499 + ₹100/Seat terms)"),
             (4, "Cookie Policy", "Implemented in Tab 2"),
             (5, "Cookie Consent Banner", "Documented in Tab 2 & Sidebar Preferences"),
             (6, "Data Minimisation", "Tokenised schema & volatile session RAM per org_id"),
             (7, "Third-Party SDK Audit", "Pure-Python drivers only; zero external trackers"),
             (8, "No Dark Patterns", "Transparent pricing calculator & clear consent"),
-            (9, "No Hidden Fees", "₹200 Admin Base + ₹100/Seat itemized upfront"),
+            (9, "No Hidden Fees", "Plan rates (₹50 / ₹500 / ₹1,499) + ₹100/Seat itemized upfront"),
             (10, "No Fake Reviews", "Zero fabricated testimonials"),
             (11, "No Unsupported Claims", "Persistent dynamic source & decision-support banner"),
             (12, "Accessibility Alt Text", "ARIA labels & descriptive captions on regions"),
@@ -2784,7 +2786,7 @@ elif page == ADMIN_TAB and is_workspace_admin:
         users_list = tenant_obj.get("users", [])
         purchased_seats = int(tenant_obj.get("purchased_seats", 1))
         used_seats = len(users_list)
-        total_billed = int(tenant_obj.get("total_billed_inr", ADMIN_BASE_FEE_INR))
+        total_billed = float(tenant_obj.get("total_billed_inr", 0.0))
 
         s1, s2, s3, s4 = st.columns(4)
         s1.metric("Workspace Status", tenant_obj.get("status", "ACTIVE"))
@@ -2891,7 +2893,7 @@ elif page == ADMIN_TAB and is_workspace_admin:
                             "Admin Email": t["admin_email"],
                             "Status": t["status"],
                             "Seats": f"{len(t.get('users', []))} / {t.get('purchased_seats', 1)}",
-                            "Billed (INR)": t.get("total_billed_inr", 200),
+                            "Billed (INR)": float(t.get("total_billed_inr", 0.0)),
                         }
                         for t in all_tenants
                     ]

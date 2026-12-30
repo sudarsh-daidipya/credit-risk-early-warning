@@ -201,6 +201,53 @@ def test_saas_plan_activation_phone_login_and_idempotency():
             by_ph = scp.find_user_by_phone("9876543210")
             assert by_ph is not None and by_ph["telegram_chat_id"] == "123456"
 
+            # Google OAuth resolution preserves plan metadata and phone for paid tenants
+            g_sess = scp.resolve_google_oidc_user("owner@finserve.test", "Test Owner")
+            assert g_sess["tier"] == "PAID_TENANT"
+            assert g_sess["plan_code"] == "LITE"
+            assert g_sess["plan_name"] == PLANS["LITE"].name
+            assert g_sess["phone"] == "9876543210"
+
+
+def test_approve_payment_request_activates_plan_and_adds_exact_amount():
+    with tempfile.TemporaryDirectory() as td:
+        tmp_store = pathlib.Path(td) / "store.json"
+        with patch.object(scp, "CONTROL_STORE_PATH", tmp_store):
+            org_id, rec = scp.create_tenant_workspace(
+                org_name="Manual Approve NBFC",
+                admin_name="Manual Admin",
+                admin_email="manual@nbfc.test",
+                admin_password="password123",
+                plan_code="PRO",
+                payment_ref="UTR_MANUAL_01",
+                auto_activate=False,
+            )
+            assert rec["status"] == "PENDING_PAYMENT_VERIFICATION"
+            assert rec["total_billed_inr"] == 0.0
+
+            _, payments = scp.list_all_tenants_and_payments()
+            req = next(p for p in payments if p["org_id"] == org_id)
+            assert req["request_type"] == "PLAN_PRO"
+            assert req["status"] == "PENDING"
+
+            scp.approve_payment_request(req["request_id"])
+            approved_tenant = scp.get_tenant(org_id)
+            assert approved_tenant["status"] == "ACTIVE"
+            assert approved_tenant["plan_code"] == "PRO"
+            assert approved_tenant["purchased_seats"] == PLANS["PRO"].included_seats
+            assert approved_tenant["plan_expires_at"] != ""
+            assert approved_tenant["total_billed_inr"] == 1499.0
+
+            # Duplicate approval must be a no-op
+            scp.approve_payment_request(req["request_id"])
+            assert scp.get_tenant(org_id)["total_billed_inr"] == 1499.0
+
+            # Adding 2 extra seats credits exactly 2 * ADDITIONAL_USER_FEE_INR (no stale 200 base)
+            scp.request_additional_seats(org_id, 2, "UTR_SEATS_02", auto_approve=True)
+            updated = scp.get_tenant(org_id)
+            assert updated["purchased_seats"] == PLANS["PRO"].included_seats + 2
+            assert updated["total_billed_inr"] == 1499.0 + (2 * scp.ADDITIONAL_USER_FEE_INR)
+
 
 def test_streamlit_auth_split_corner_demo_overview_pricing_and_super_admin():
     from streamlit.testing.v1 import AppTest

@@ -48,5 +48,5 @@ linkColor = "#93C5FD"
 
 [server]
 headless = true
-enableCORS = false
+enableCORS = true
 enableXsrfProtection = true

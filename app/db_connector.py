@@ -15,6 +15,7 @@ import pandas as pd
 import streamlit as st
 
 from app.csv_analyzer import prepare_uploaded_portfolio
+from app.pricing import PLANS, format_inr_exact
 
 DB_ENGINES = [
     "CSV / Excel Upload (Volatile RAM)",
@@ -163,7 +164,7 @@ def render_data_source_sidebar(is_paid_tenant: bool, on_upgrade_click) -> None:
                 "🔒 Custom CSV/Excel uploads, PostgreSQL, Oracle Thin, and MS SQL Server BYODB connectors are locked in Free Demo Mode."
             )
             if st.button(
-                "⚡ Upgrade to Dedicated Workspace (₹200 + ₹100/User)",
+                f"⚡ Upgrade Workspace (from {format_inr_exact(PLANS['TEST'].base_price_inr)})",
                 key="sidebar_upgrade_btn",
                 width="stretch",
             ):

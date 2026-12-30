@@ -2,7 +2,8 @@
 File: app/saas_control_plane.py
 Project: CR-EWIS (Credit Risk, Loan Portfolio & Early Warning Intelligence System)
 Purpose: Multi-Tenant SaaS Control Plane managing Tenant Isolation (org_id), RBAC Users,
-         Seat Quotas (₹200 Admin Base + ₹100/User Seat), Payment Verification, and Workspace Branding.
+         Seat Quotas (Plans: Test ₹50 / Lite ₹500 / Pro ₹1,499 + ₹100/Additional Seat),
+         Payment Verification, and Workspace Branding.
 Security: Zero hardcoded passwords or pre-filled accounts; uses salted PBKDF2-SHA256 hashes.
 """
 
@@ -21,7 +22,10 @@ from typing import Any, Dict, List, Optional, Tuple
 from app.pricing import PLANS, calculate_gst_breakdown
 from app.telegram_otp import normalize_phone
 
-CONTROL_STORE_PATH = Path(__file__).resolve().parent.parent / "data" / "saas_control_plane.json"
+CONTROL_STORE_PATH = Path(
+    os.getenv("SAAS_CONTROL_STORE_PATH", "").strip()
+    or (Path(__file__).resolve().parent.parent / "data" / "saas_control_plane.json")
+)
 _STORE_LOCK = threading.Lock()
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -336,18 +340,7 @@ def resolve_google_oidc_user(email: str, name: str) -> Dict[str, Any]:
             if usr.get("email") == email_clean:
                 if usr.get("status") != "Active":
                     raise ValueError("Your seat in this workspace is currently Suspended.")
-                return {
-                    "tier": "PAID_TENANT" if tenant.get("status") == "ACTIVE" else "PENDING_TENANT",
-                    "org_id": org_id,
-                    "org_name": tenant["org_name"],
-                    "desk_title": tenant.get("desk_title", tenant["org_name"]),
-                    "workspace_status": tenant.get("status", "PENDING_PAYMENT_VERIFICATION"),
-                    "user_id": usr["user_id"],
-                    "name": usr["name"],
-                    "email": usr["email"],
-                    "role": usr["role"],
-                    "auth_provider": "Google Sign-In",
-                }
+                return _build_session_payload(org_id, tenant, usr, "Google Sign-In")
 
     # Default Google-authenticated user without an active paid org enters isolated Free Demo Mode
     return {
@@ -474,7 +467,7 @@ def request_additional_seats(org_id: str, extra_seats: int, payment_ref: str, au
     if auto_approve:
         tenant["purchased_seats"] = int(tenant.get("purchased_seats", 1)) + seats_add
         tenant["additional_seats"] = int(tenant.get("additional_seats", 0)) + seats_add
-        tenant["total_billed_inr"] = int(tenant.get("total_billed_inr", 200)) + fee
+        tenant["total_billed_inr"] = round(float(tenant.get("total_billed_inr", 0.0)) + fee, 2)
 
     store["payment_requests"].insert(
         0,
@@ -513,13 +506,29 @@ def approve_payment_request(request_id: str) -> None:
 
     tenant = store["tenants"].get(target_req["org_id"])
     if tenant:
-        if target_req["request_type"] == "NEW_WORKSPACE":
+        req_type = str(target_req.get("request_type", "")).upper()
+        if req_type == "NEW_WORKSPACE" or req_type.startswith("PLAN_"):
+            plan_key = str(target_req.get("plan_code") or req_type.replace("PLAN_", "") or tenant.get("plan_code", "LITE")).strip().upper()
+            if plan_key not in PLANS:
+                plan_key = "LITE"
+            plan_spec = PLANS[plan_key]
             tenant["status"] = "ACTIVE"
-        elif target_req["request_type"] == "ADD_USER_SEATS":
+            tenant["plan_code"] = plan_key
+            tenant["plan_name"] = plan_spec.name
+            tenant["purchased_seats"] = max(int(tenant.get("purchased_seats", 1)), plan_spec.included_seats)
+            tenant["plan_expires_at"] = (
+                datetime.now(timezone.utc) + timedelta(days=plan_spec.duration_days)
+            ).strftime("%Y-%m-%d %H:%M:%S UTC")
+            tenant["payment_ref"] = target_req.get("payment_ref", tenant.get("payment_ref", ""))
+            req_amt = float(target_req.get("amount_inr", 0.0))
+            tenant["total_billed_inr"] = round(float(tenant.get("total_billed_inr", 0.0)) + req_amt, 2)
+        elif req_type == "ADD_USER_SEATS":
             add_n = int(target_req["seats_added"])
             tenant["purchased_seats"] = int(tenant.get("purchased_seats", 1)) + add_n
             tenant["additional_seats"] = int(tenant.get("additional_seats", 0)) + add_n
-            tenant["total_billed_inr"] = int(tenant.get("total_billed_inr", 200)) + int(target_req["amount_inr"])
+            tenant["total_billed_inr"] = round(
+                float(tenant.get("total_billed_inr", 0.0)) + float(target_req["amount_inr"]), 2
+            )
 
     target_req["status"] = "APPROVED"
     target_req["approved_at"] = _now_utc()

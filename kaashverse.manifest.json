@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "id": "sudarsh.analytics.crewis",
+  "namespace_alias": "analytics.sudarsh",
+  "name": "CR-EWIS (CREW1.2)",
+  "category": "analytics",
+  "visibility": "public-demo",
+  "status": "planned",
+  "version_tag": "v1.2",
+  "owner": "sudarsh",
+  "repo_path_local": "K:\\Banking Domain\\credit-risk-early-warning",
+  "endpoints": {
+    "health": "",
+    "demo": ""
+  },
+  "data_classification": "synthetic-only",
+  "tech_stack": ["Python", "PostgreSQL", "FastAPI", "Streamlit", "Power BI"],
+  "auth_mode": "standalone-sso-ready",
+  "notes": "100% synthetic, non-identifiable demo data. Federated manifest only; repo keeps independent Git history."
+}
