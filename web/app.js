@@ -601,8 +601,12 @@
     }
   });
 
-  // Boot
+  // Boot + support direct hash links (e.g. /#superadmin, /#portfolio)
   checkApiHealth();
   loadOverview();
   if (getToken()) refreshWorkspaceView();
+  var initialHash = (window.location.hash || "").replace(/^#/, "").trim().toLowerCase();
+  if (initialHash && document.getElementById("view-" + initialHash)) {
+    setNav(initialHash);
+  }
 })();
