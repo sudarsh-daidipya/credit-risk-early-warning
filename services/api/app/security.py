@@ -10,12 +10,16 @@ import time
 from typing import Any
 
 from fastapi import HTTPException, Request, status
+from sqlalchemy import delete
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.saas_control_plane import hash_password, verify_password
-from services.api.app.models import LoginRateLimit
+from services.api.app.models import LoginRateLimit, UsedChallenge
 
 SESSION_TTL_SEC = 12 * 3600
+CHALLENGE_TTL_SEC = 180
+_CHALLENGE_DOMAIN = b"crewis-owner-challenge-v1"
 RATE_LIMIT_MAX_ATTEMPTS = 6
 RATE_LIMIT_WINDOW_SEC = 600
 RATE_LIMIT_LOCK_SEC = 900
@@ -25,6 +29,8 @@ __all__ = [
     "verify_password",
     "issue_session_token",
     "verify_session_token",
+    "issue_login_challenge",
+    "verify_login_challenge_token",
     "hash_client_key",
     "extract_client_ip",
     "check_rate_limit",
@@ -132,3 +138,69 @@ def verify_razorpay_webhook_hmac(raw_body: bytes, signature: str, secret: str) -
         return False
     expected = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected, signature.strip())
+
+
+def _challenge_signing_key(signing_secret: str) -> bytes:
+    return hmac.new(signing_secret.encode("utf-8"), _CHALLENGE_DOMAIN, hashlib.sha256).digest()
+
+
+def issue_login_challenge(signing_secret: str, ttl_seconds: int = CHALLENGE_TTL_SEC) -> dict[str, Any]:
+    """Create a cryptographically signed single-use 4- or 5-digit challenge (Kaashverse c2 style)."""
+    if not signing_secret:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Super Admin login disabled until server auth secrets are configured.",
+        )
+    num_digits = 4 if secrets.randbelow(2) == 0 else 5
+    low = 10 ** (num_digits - 1)
+    code_num = secrets.randbelow(9 * low) + low
+    exp = int(time.time()) + ttl_seconds
+    nonce = secrets.token_urlsafe(10)
+    payload = f"c2.{exp}.{code_num}.{nonce}"
+    sig = hmac.new(_challenge_signing_key(signing_secret), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    return {
+        "question": str(code_num),
+        "challenge_token": f"{payload}.{sig}",
+        "expires_in": ttl_seconds,
+    }
+
+
+def verify_login_challenge_token(
+    challenge_token: str | None,
+    signing_secret: str,
+    db: Session,
+    now: float | None = None,
+) -> int:
+    """Verify c2 signature, expiry, and DB-backed single-use nonce; return digit sum."""
+    if not challenge_token:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing captcha challenge.")
+    parts = challenge_token.strip().split(".")
+    if len(parts) != 5 or parts[0] != "c2":
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid captcha challenge.")
+    version, exp_s, code_s, nonce, provided_sig = parts
+    if not (len(code_s) in (4, 5) and code_s.isascii() and code_s.isdigit() and code_s[0] != "0"):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid captcha challenge.")
+    try:
+        exp = int(exp_s)
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid captcha challenge.")
+    ts = now if now is not None else time.time()
+    if exp < int(ts):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Captcha expired. Refresh and try again.")
+    payload = f"{version}.{exp_s}.{code_s}.{nonce}"
+    expected_sig = hmac.new(_challenge_signing_key(signing_secret), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(provided_sig, expected_sig):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid captcha challenge.")
+
+    nonce_hash = hashlib.sha256(nonce.encode("utf-8")).hexdigest()
+    try:
+        db.execute(delete(UsedChallenge).where(UsedChallenge.expires_at < float(ts)))
+        db.add(UsedChallenge(nonce_hash=nonce_hash, expires_at=float(exp)))
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Captcha already used. Refresh and try again.",
+        )
+    return sum(int(ch) for ch in code_s)

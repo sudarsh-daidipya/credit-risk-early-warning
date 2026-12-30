@@ -6,8 +6,8 @@
   <title>CR-EWIS v2.0 | Credit Risk &amp; Early Warning Intelligence</title>
   <meta name="description" content="CR-EWIS v2.0 — Credit Risk, Loan Portfolio KPI, Early Warning Signal (EWS-001 to EWS-008), and 30-day forward PD analytics platform." />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./tokens.css?v=3" />
-  <link rel="stylesheet" href="./styles.css?v=3" />
+  <link rel="stylesheet" href="./tokens.css?v=4" />
+  <link rel="stylesheet" href="./styles.css?v=4" />
 </head>
 <body>
   <header class="site-header">
@@ -37,6 +37,8 @@
             <button class="menu-item" type="button" role="menuitem" data-nav="analyzer">CSV / Excel Analyzer</button>
             <button class="menu-item" type="button" role="menuitem" data-nav="pricing">Pricing</button>
             <button class="menu-item" type="button" role="menuitem" data-nav="privacy">Governance</button>
+            <hr class="menu-sep" />
+            <button class="menu-item menu-item-admin" type="button" role="menuitem" data-nav="superadmin">Super Admin Login</button>
           </nav>
         </div>
       </div>
@@ -209,6 +211,9 @@
           <div class="field"><label for="login-pwd">Password</label><input id="login-pwd" type="password" required placeholder="••••••••" /></div>
           <div class="field"><label style="display:flex;gap:0.5rem;align-items:center;font-weight:400;"><input id="login-adult" type="checkbox" style="width:auto;" checked /> Confirm Authorised Adult Operator (21+)</label></div>
           <button class="btn btn-primary" type="submit">Sign In</button>
+          <p class="muted" style="font-size:0.78rem;margin:0.85rem 0 0;">
+            Platform owner? <button class="banner-link" type="button" data-nav="superadmin">Open Super Admin captcha login &rarr;</button>
+          </p>
           <div id="login-msg"></div>
         </form>
 
@@ -297,6 +302,41 @@
       </div>
     </section>
 
+    <!-- SUPER ADMIN CAPTCHA LOGIN (Kaashverse c2 Style) -->
+    <section class="view-panel" id="view-superadmin" aria-label="Super Admin login">
+      <div class="glass-card" style="max-width:520px;margin:0 auto;">
+        <span class="eyebrow">Owner Only &bull; Signed Challenge Gate</span>
+        <h2 style="margin-bottom:0.25rem;">Super Admin Sign In</h2>
+        <p class="muted" id="sa-mode-subtitle" style="margin-top:0;font-size:0.84rem;">Checking authentication mode...</p>
+        <form id="sa-login-form" autocomplete="off">
+          <div class="field">
+            <label for="sa-username">Username / Email / Mobile</label>
+            <input id="sa-username" type="text" autocomplete="username" required placeholder="Enter username" />
+          </div>
+          <div class="field">
+            <label for="sa-password">Password</label>
+            <input id="sa-password" type="password" autocomplete="current-password" required placeholder="Enter password" />
+          </div>
+          <div class="captcha-box">
+            <div class="captcha-top">
+              <span class="mono muted" style="font-size:0.76rem;text-transform:uppercase;letter-spacing:0.06em;">Security Captcha</span>
+              <button id="sa-captcha-refresh" class="btn btn-sm" type="button">New Captcha</button>
+            </div>
+            <div id="sa-captcha-question" class="captcha-code mono">----</div>
+            <div class="field" style="margin-bottom:0;margin-top:0.5rem;">
+              <label for="sa-captcha-answer">Captcha Answer</label>
+              <input id="sa-captcha-answer" type="text" inputmode="numeric" autocomplete="off" placeholder="Enter captcha answer" />
+            </div>
+          </div>
+          <div class="btn-row" style="justify-content:space-between;align-items:center;">
+            <button id="sa-login-btn" class="btn btn-primary" type="submit">Unlock Command Center</button>
+            <span class="mono muted" style="font-size:0.74rem;">Session clears on tab close</span>
+          </div>
+          <div id="sa-login-msg"></div>
+        </form>
+      </div>
+    </section>
+
     <!-- GOVERNANCE / PRIVACY -->
     <section class="view-panel" id="view-privacy" aria-label="Privacy and governance">
       <div class="grid grid-2">
@@ -329,6 +369,6 @@
   </footer>
 
   <script src="./config.js"></script>
-  <script src="./app.js?v=3"></script>
+  <script src="./app.js?v=4"></script>
 </body>
 </html>

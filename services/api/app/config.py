@@ -47,6 +47,9 @@ class Settings:
     platform_owner_phone: str = ""
     platform_owner_password: str = ""
     platform_owner_name: str = "Platform Owner"
+    owner_username: str = ""
+    owner_password_prefix: str = ""
+    owner_password_suffix: str = ""
     razorpay_mode: str = "test"
     razorpay_key_id: str = ""
     razorpay_key_secret: str = ""
@@ -68,8 +71,15 @@ class Settings:
     def cors_origins(self) -> list[str]:
         return parse_cors_origins(self.cors_origins_raw or None)
 
-    def owner_configured(self) -> bool:
+    def dynamic_owner_auth_enabled(self) -> bool:
         return bool(
+            self.owner_username.strip()
+            and self.owner_password_prefix.strip()
+            and self.owner_password_suffix.strip()
+        )
+
+    def owner_configured(self) -> bool:
+        return self.dynamic_owner_auth_enabled() or bool(
             (self.platform_owner_email.strip() or self.platform_owner_phone.strip())
             and self.platform_owner_password.strip()
         )
@@ -97,6 +107,9 @@ def get_settings() -> Settings:
         platform_owner_phone=os.getenv("PLATFORM_OWNER_PHONE", ""),
         platform_owner_password=os.getenv("PLATFORM_OWNER_PASSWORD", ""),
         platform_owner_name=os.getenv("PLATFORM_OWNER_NAME", "Platform Owner"),
+        owner_username=os.getenv("OWNER_USERNAME", ""),
+        owner_password_prefix=os.getenv("OWNER_PASSWORD_PREFIX", ""),
+        owner_password_suffix=os.getenv("OWNER_PASSWORD_SUFFIX", ""),
         razorpay_mode=os.getenv("RAZORPAY_MODE", "test"),
         razorpay_key_id=os.getenv("RAZORPAY_KEY_ID", ""),
         razorpay_key_secret=os.getenv("RAZORPAY_KEY_SECRET", ""),

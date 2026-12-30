@@ -209,6 +209,40 @@ a {
   color: #67e8f9;
 }
 
+.menu-sep {
+  border: none;
+  border-top: 1px solid var(--kv-border-subtle);
+  margin: 0.25rem 0.4rem;
+}
+
+.menu-item-admin {
+  color: var(--kv-accent-cyan);
+}
+
+.captcha-box {
+  background: rgba(19, 25, 41, 0.78);
+  border: 1px solid var(--kv-border-subtle);
+  border-radius: var(--kv-radius-md);
+  padding: 0.9rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.captcha-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.captcha-code {
+  font-size: 1.7rem;
+  font-weight: 700;
+  color: var(--kv-accent-cyan);
+  letter-spacing: 0.26em;
+  user-select: none;
+}
+
 .container {
   width: 100%;
   max-width: var(--kv-max-width);

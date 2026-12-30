@@ -90,6 +90,7 @@
     if (target === "ews") loadEws();
     if (target === "pricing") loadOverview();
     if (target === "workspace") refreshWorkspaceView();
+    if (target === "superadmin") loadOwnerChallenge();
   }
 
   document.querySelectorAll("[data-nav]").forEach(function (el) {
@@ -536,6 +537,67 @@
       document.getElementById("byodb-pwd").value = "";
     } catch (err) {
       out.innerHTML = "<div class='notice err'>" + esc(err.message) + "</div>";
+    }
+  });
+
+  // Super Admin Captcha Login (Kaashverse c2 style)
+  var saChallengeToken = "";
+
+  async function loadOwnerChallenge() {
+    var sub = document.getElementById("sa-mode-subtitle");
+    var qEl = document.getElementById("sa-captcha-question");
+    var msg = document.getElementById("sa-login-msg");
+    if (!sub || !qEl) return;
+    msg.innerHTML = "";
+    try {
+      var modeInfo = await apiFetch("/api/v1/owner/auth/mode");
+      if (!modeInfo.enabled) {
+        sub.textContent = "Super Admin login is currently disabled on the server.";
+        qEl.textContent = "----";
+        saChallengeToken = "";
+        return;
+      }
+      sub.textContent = modeInfo.mode === "dynamic-captcha"
+        ? "Dynamic challenge mode active. Enter your owner credentials to unlock."
+        : "Signed captcha gate active. Enter your Platform Owner credentials to unlock.";
+      var ch = await apiFetch("/api/v1/owner/auth/challenge");
+      saChallengeToken = ch.challenge_token || "";
+      qEl.textContent = ch.question || "----";
+      document.getElementById("sa-captcha-answer").value = "";
+    } catch (err) {
+      sub.textContent = "Unable to load security challenge.";
+      qEl.textContent = "----";
+      msg.innerHTML = "<div class='notice err'>" + esc(err.message) + "</div>";
+    }
+  }
+
+  document.getElementById("sa-captcha-refresh").addEventListener("click", loadOwnerChallenge);
+
+  document.getElementById("sa-login-form").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    var msg = document.getElementById("sa-login-msg");
+    try {
+      if (!saChallengeToken) await loadOwnerChallenge();
+      var data = await apiFetch("/api/v1/owner/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: document.getElementById("sa-username").value,
+          password: document.getElementById("sa-password").value,
+          captcha_answer: document.getElementById("sa-captcha-answer").value,
+          challenge_token: saChallengeToken,
+        }),
+      });
+      setToken(data.access_token);
+      saChallengeToken = "";
+      document.getElementById("sa-password").value = "";
+      document.getElementById("sa-captcha-answer").value = "";
+      msg.innerHTML = "<div class='notice ok'>Unlocked! Opening Command Center...</div>";
+      setNav("workspace");
+    } catch (err) {
+      msg.innerHTML = "<div class='notice err'>" + esc(err.message) + "</div>";
+      saChallengeToken = "";
+      loadOwnerChallenge();
     }
   });
 

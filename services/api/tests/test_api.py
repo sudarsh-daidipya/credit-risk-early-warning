@@ -320,3 +320,91 @@ def test_byodb_sql_guard_ssrf_sqlite_and_plan_gating(api_client: TestClient):
     )
     assert r_bad_sq.status_code == 400
 
+
+def test_super_admin_captcha_login_decoy_replay_and_dynamic(api_client: TestClient):
+    # 1. Password-captcha mode (matches current Render env vars)
+    m = api_client.get("/api/v1/owner/auth/mode")
+    assert m.status_code == 200 and m.json() == {"mode": "password-captcha", "enabled": True}
+
+    ch1 = api_client.get("/api/v1/owner/auth/challenge").json()
+    assert len(ch1["question"]) in (4, 5) and ch1["challenge_token"].startswith("c2.")
+
+    # Decoy trap: typing anything in captcha_answer always rejects with 403
+    r_trap = api_client.post(
+        "/api/v1/owner/auth/login",
+        json={
+            "username": "owner@crewis.test",
+            "password": "OwnerStrongPassword!",
+            "captcha_answer": "123",
+            "challenge_token": ch1["challenge_token"],
+        },
+    )
+    assert r_trap.status_code == 403 and "traitor" in r_trap.json()["detail"].lower()
+
+    # Valid login with blank decoy succeeds
+    r_ok = api_client.post(
+        "/api/v1/owner/auth/login",
+        json={
+            "username": "owner@crewis.test",
+            "password": "OwnerStrongPassword!",
+            "captcha_answer": "",
+            "challenge_token": ch1["challenge_token"],
+        },
+    )
+    assert r_ok.status_code == 200 and r_ok.json()["user"]["is_owner"] is True
+
+    # Replay of same challenge token must be rejected (401)
+    r_replay = api_client.post(
+        "/api/v1/owner/auth/login",
+        json={
+            "username": "owner@crewis.test",
+            "password": "OwnerStrongPassword!",
+            "captcha_answer": "",
+            "challenge_token": ch1["challenge_token"],
+        },
+    )
+    assert r_replay.status_code == 401
+
+    # 2. Dynamic-captcha mode (OWNER_USERNAME + PREFIX<digit_sum>SUFFIX)
+    with tempfile.TemporaryDirectory() as td:
+        db_path = pathlib.Path(td) / "dyn.db"
+        cfg = Settings(
+            env="local",
+            database_url=f"sqlite:///{db_path.as_posix()}",
+            session_secret="dyn-secret-for-unit-tests-1234567890",
+            owner_username="sudarsh_owner",
+            owner_password_prefix="KV_",
+            owner_password_suffix="_END",
+        )
+        dyn_app = create_app(settings_override=cfg)
+        with TestClient(dyn_app) as c:
+            assert c.get("/api/v1/owner/auth/mode").json() == {"mode": "dynamic-captcha", "enabled": True}
+            ch = c.get("/api/v1/owner/auth/challenge").json()
+            digit_sum = sum(int(d) for d in ch["question"])
+            # Valid dynamic password + blank decoy
+            r_dyn = c.post(
+                "/api/v1/owner/auth/login",
+                json={
+                    "username": "sudarsh_owner",
+                    "password": f"KV_{digit_sum}_END",
+                    "captcha_answer": "",
+                    "challenge_token": ch["challenge_token"],
+                },
+            )
+            assert r_dyn.status_code == 200 and r_dyn.json()["auth_mode"] == "dynamic-captcha"
+
+            # Wrong sum fails
+            ch2 = c.get("/api/v1/owner/auth/challenge").json()
+            r_bad = c.post(
+                "/api/v1/owner/auth/login",
+                json={
+                    "username": "sudarsh_owner",
+                    "password": "KV_9999_END",
+                    "captcha_answer": "",
+                    "challenge_token": ch2["challenge_token"],
+                },
+            )
+            assert r_bad.status_code == 401
+        dyn_app.state.engine.dispose()
+
+

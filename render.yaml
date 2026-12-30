@@ -28,6 +28,12 @@ services:
         sync: false
       - key: PLATFORM_OWNER_NAME
         value: Sudarsh Daidipya
+      - key: OWNER_USERNAME
+        sync: false
+      - key: OWNER_PASSWORD_PREFIX
+        sync: false
+      - key: OWNER_PASSWORD_SUFFIX
+        sync: false
       - key: RAZORPAY_MODE
         value: test
       - key: RAZORPAY_KEY_ID

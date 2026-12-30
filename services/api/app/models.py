@@ -104,6 +104,13 @@ class LoginRateLimit(Base):
     locked_until: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
 
 
+class UsedChallenge(Base):
+    __tablename__ = "crewis_used_challenges"
+
+    nonce_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[float] = mapped_column(Float, nullable=False)
+
+
 class ErasureRequest(Base):
     __tablename__ = "crewis_erasure_requests"
 

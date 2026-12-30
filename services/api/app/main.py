@@ -47,8 +47,10 @@ from services.api.app.security import (
     clear_rate_failures,
     extract_client_ip,
     hash_password,
+    issue_login_challenge,
     issue_session_token,
     record_rate_failure,
+    verify_login_challenge_token,
     verify_password,
     verify_razorpay_webhook_hmac,
     verify_session_token,
@@ -105,6 +107,13 @@ class SeatRequestPayload(BaseModel):
 class ErasurePayload(BaseModel):
     subject_token: str = Field(min_length=3, max_length=120)
     reason: str = Field(default="", max_length=500)
+
+
+class OwnerCaptchaLoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=160)
+    password: str = Field(min_length=1, max_length=256)
+    captcha_answer: str = Field(default="", max_length=64)
+    challenge_token: str = Field(min_length=8, max_length=512)
 
 
 class ByodbConnectRequest(BaseModel):
@@ -862,6 +871,99 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         db.add(req)
         db.commit()
         return {"request_id": req.request_id, "amount_inr": fee, "status": req.status}
+
+    # ------------------------------------------------------------------
+    # Platform Owner Captcha Login (Kaashverse c2 + blank decoy trap)
+    # ------------------------------------------------------------------
+    @api.get("/api/v1/owner/auth/mode")
+    def owner_auth_mode():
+        if settings.dynamic_owner_auth_enabled():
+            return {"mode": "dynamic-captcha", "enabled": True}
+        if settings.owner_configured():
+            return {"mode": "password-captcha", "enabled": True}
+        return {"mode": "disabled", "enabled": False}
+
+    @api.get("/api/v1/owner/auth/challenge")
+    def owner_auth_challenge():
+        if not settings.owner_configured():
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Super Admin login is not configured on the server yet.",
+            )
+        return issue_login_challenge(settings.signing_secret())
+
+    @api.post("/api/v1/owner/auth/login")
+    def owner_captcha_login(
+        payload: OwnerCaptchaLoginRequest,
+        request: Request,
+        db: Session = Depends(get_db),
+    ):
+        if not settings.owner_configured():
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Super Admin login is not configured on the server yet.",
+            )
+        secret = settings.signing_secret()
+        if not secret:
+            raise HTTPException(status_code=503, detail="SESSION_SECRET is not configured in production.")
+
+        ip_key = f"owner-login:{extract_client_ip(request)}"
+        check_rate_limit(db, ip_key)
+
+        # Decoy captcha trap: typing anything in the captcha answer input always rejects!
+        if payload.captcha_answer.strip() != "":
+            record_rate_failure(db, ip_key)
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="you are a traitor")
+
+        try:
+            expected_sum = verify_login_challenge_token(payload.challenge_token, secret, db=db)
+        except HTTPException:
+            record_rate_failure(db, ip_key)
+            raise
+
+        ident = payload.username.strip()
+        if settings.dynamic_owner_auth_enabled():
+            expected_pass = f"{settings.owner_password_prefix}{expected_sum}{settings.owner_password_suffix}"
+            user_ok = hmac.compare_digest(ident, settings.owner_username.strip())
+            pass_ok = hmac.compare_digest(payload.password, expected_pass)
+            auth_mode = "dynamic-captcha"
+        else:
+            phone_match = False
+            if "@" not in ident and settings.platform_owner_phone.strip():
+                try:
+                    phone_match = normalize_phone(ident) == normalize_phone(settings.platform_owner_phone)
+                except ValueError:
+                    phone_match = False
+            email_ok = bool(settings.platform_owner_email.strip()) and hmac.compare_digest(
+                ident.lower(), settings.platform_owner_email.strip().lower()
+            )
+            user_ok = email_ok or phone_match
+            pass_ok = hmac.compare_digest(payload.password, settings.platform_owner_password)
+            auth_mode = "password-captcha"
+
+        if not (user_ok and pass_ok):
+            record_rate_failure(db, ip_key)
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid Super Admin credentials.")
+
+        clear_rate_failures(db, ip_key)
+        owner_payload = {
+            "tier": "PAID_TENANT",
+            "org_id": "PLATFORM_OWNER",
+            "org_name": "CR-EWIS Platform Command",
+            "desk_title": "CR-EWIS Platform Owner Command Center",
+            "workspace_status": "ACTIVE",
+            "plan_code": "PRO",
+            "plan_name": "Platform Owner (Unlimited)",
+            "plan_expires_at": "LIFETIME",
+            "user_id": "OWNER_001",
+            "name": settings.platform_owner_name,
+            "email": settings.platform_owner_email or settings.owner_username,
+            "phone": settings.platform_owner_phone,
+            "role": "Platform Owner",
+            "is_owner": True,
+            "auth_mode": auth_mode,
+        }
+        return {"user": owner_payload, "access_token": issue_session_token(owner_payload, secret), "auth_mode": auth_mode}
 
     # ------------------------------------------------------------------
     # Platform Owner Queue & Payment Approval (Fail-Closed 403)

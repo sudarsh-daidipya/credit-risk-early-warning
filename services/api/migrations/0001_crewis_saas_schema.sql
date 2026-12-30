@@ -93,3 +93,8 @@ CREATE TABLE IF NOT EXISTS crewis_erasure_requests (
     requested_by VARCHAR(160) NOT NULL DEFAULT 'demo',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS crewis_used_challenges (
+    nonce_hash VARCHAR(64) PRIMARY KEY,
+    expires_at DOUBLE PRECISION NOT NULL
+);
